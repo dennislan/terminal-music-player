@@ -62,7 +62,13 @@ fn draw_playlist(frame: &mut Frame, app: &App) {
             let num = i + 1;
             let content = Line::raw(format!("{}{:>3}. {}", prefix, num, song.alias));
 
-            if is_current {
+            if is_current && is_selected {
+                ListItem::new(content).style(
+                    Style::default()
+                        .fg(Color::Cyan)
+                        .add_modifier(Modifier::BOLD | Modifier::REVERSED),
+                )
+            } else if is_current {
                 ListItem::new(content)
                     .style(Style::default().fg(Color::Cyan).add_modifier(Modifier::BOLD))
             } else if is_selected {
