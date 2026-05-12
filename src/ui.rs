@@ -153,8 +153,7 @@ fn draw_playlist(frame: &mut Frame, app: &App) {
             .block(Block::default().borders(Borders::ALL).title(" Progress "))
             .gauge_style(
                 Style::default()
-                    .fg(Color::Cyan)
-                    .bg(Color::DarkGray)
+                    .fg(Color::DarkGray)
                     .add_modifier(Modifier::BOLD),
             )
             .ratio(ratio)
