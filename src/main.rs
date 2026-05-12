@@ -92,9 +92,6 @@ fn handle_playlist_key(app: &mut App, key: event::KeyEvent) {
         KeyCode::Char(' ') => {
             app.toggle_pause();
         }
-        KeyCode::Char('s') => {
-            app.stop();
-        }
         KeyCode::Char('r') => {
             app.reset_position();
         }

@@ -10,7 +10,6 @@ use std::time::Duration;
 
 pub enum PlayerCommand {
     Play(Song),
-    Stop,
     PauseResume,
     SeekTo(f64),
 }
@@ -22,7 +21,6 @@ pub enum PlayerEvent {
     Position(Duration),
     Paused,
     Resumed,
-    Stopped,
     Finished,
     Error(String),
 }
@@ -131,13 +129,6 @@ fn player_main(cmd_rx: Receiver<PlayerCommand>, event_tx: Sender<PlayerEvent>) {
                                 .ok();
                         }
                     }
-                }
-                PlayerCommand::Stop => {
-                    if let Some(ref p) = player {
-                        p.stop();
-                    }
-                    is_playing = false;
-                    event_tx.send(PlayerEvent::Stopped).ok();
                 }
                 PlayerCommand::PauseResume => {
                     if let Some(ref p) = player {

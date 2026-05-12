@@ -47,6 +47,12 @@ impl App {
         let playlist = Playlist::load()?;
         let player = Player::new();
 
+        let status_message = if playlist.songs.is_empty() {
+            Some("Press [a] to add bilibili music page url".to_string())
+        } else {
+            Some("Press [Enter] to play".to_string())
+        };
+
         Ok(App {
             playlist,
             player,
@@ -57,7 +63,7 @@ impl App {
             is_buffering: false,
             current_position: 0.0,
             total_duration: 0.0,
-            status_message: None,
+            status_message,
             input_url: String::new(),
             input_alias: String::new(),
             input_focus: InputField::Url,
@@ -102,14 +108,6 @@ impl App {
                 PlayerEvent::Resumed => {
                     self.is_paused = false;
                     self.status_message = Some("Resumed".to_string());
-                }
-                PlayerEvent::Stopped => {
-                    self.save_current_position();
-                    self.current_song = None;
-                    self.is_paused = false;
-                    self.is_buffering = false;
-                    self.current_position = 0.0;
-                    self.status_message = Some("Stopped".to_string());
                 }
                 PlayerEvent::Finished => {
                     self.save_current_position();
@@ -192,10 +190,6 @@ impl App {
 
     pub fn toggle_pause(&self) {
         self.player.send(PlayerCommand::PauseResume);
-    }
-
-    pub fn stop(&self) {
-        self.player.send(PlayerCommand::Stop);
     }
 
     pub fn add_song(&mut self) {
