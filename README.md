@@ -6,7 +6,7 @@ Terminal-based Bilibili music player built with Rust, ratatui, and rodio. Stream
 
 - **Streaming playback** — yt-dlp pipes audio directly into an in-memory buffer; rodio decodes progressively. No temp files.
 - **Bilibili support** — paste any Bilibili video URL, assign a friendly alias, and play the audio track.
-- **Playlist management** — add, delete, rename songs. Persisted to `~/.config/music-player/playlist.json`.
+- **Playlist management** — add, delete, rename songs. Persisted to `{config_dir}/music-player/playlist.json` (`~/Library/Application Support` on macOS, `~/.config` on Linux, `%APPDATA%` on Windows).
 - **Playback modes** — Sequential (↺), Repeat One (↺1), Shuffle (⇄). Cycle with `m`.
 - **Position memory** — resumes from where you left off. Press `r` to restart from 00:00.
 - **Seek** — ←/→ to jump ±10 seconds.
