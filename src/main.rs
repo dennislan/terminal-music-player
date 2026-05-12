@@ -67,6 +67,8 @@ where
 fn handle_playlist_key(app: &mut App, key: event::KeyEvent) {
     match key.code {
         KeyCode::Char('q') => {
+            app.save_current_position_quiet();
+            app.save_playlist();
             app.should_quit = true;
         }
         KeyCode::Char('a') => {
@@ -87,6 +89,9 @@ fn handle_playlist_key(app: &mut App, key: event::KeyEvent) {
         }
         KeyCode::Char('s') => {
             app.stop();
+        }
+        KeyCode::Char('r') => {
+            app.reset_position();
         }
         KeyCode::Up | KeyCode::Char('k') => {
             app.select_up();

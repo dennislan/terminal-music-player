@@ -6,6 +6,8 @@ use std::path::PathBuf;
 pub struct Song {
     pub url: String,
     pub alias: String,
+    #[serde(default)]
+    pub last_position: f64,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, Default)]

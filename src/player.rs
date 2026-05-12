@@ -12,6 +12,7 @@ pub enum PlayerCommand {
     Play(Song),
     Stop,
     PauseResume,
+    SeekTo(f64),
 }
 
 #[derive(Debug, Clone)]
@@ -94,12 +95,19 @@ fn player_main(cmd_rx: Receiver<PlayerCommand>, event_tx: Sender<PlayerEvent>) {
                                         p.play();
                                         is_playing = true;
 
-                                            event_tx
-                                            .send(PlayerEvent::Started(
-                                                alias,
-                                                duration_secs,
-                                            ))
-                                            .ok();
+                                        if song.last_position > 0.0 {
+                                            let pos = Duration::from_secs_f64(
+                                                song.last_position.min(duration_secs),
+                                            );
+                                            let _ = p.try_seek(pos);
+                                        }
+
+                                        event_tx
+                                        .send(PlayerEvent::Started(
+                                            alias,
+                                            duration_secs,
+                                        ))
+                                        .ok();
                                     }
                                 }
                                 Err(e) => {
@@ -140,6 +148,12 @@ fn player_main(cmd_rx: Receiver<PlayerCommand>, event_tx: Sender<PlayerEvent>) {
                             p.pause();
                             event_tx.send(PlayerEvent::Paused).ok();
                         }
+                    }
+                }
+                PlayerCommand::SeekTo(pos_secs) => {
+                    if let Some(ref p) = player {
+                        let pos = Duration::from_secs_f64(pos_secs);
+                        let _ = p.try_seek(pos);
                     }
                 }
             }

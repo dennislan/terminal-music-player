@@ -163,6 +163,8 @@ fn draw_playlist(frame: &mut Frame, app: &App) {
         Span::raw(" Pause  "),
         Span::styled("[s]", Style::default().fg(Color::Green)),
         Span::raw(" Stop  "),
+        Span::styled("[r]", Style::default().fg(Color::Green)),
+        Span::raw(" Reset  "),
         Span::styled("[d]", Style::default().fg(Color::Green)),
         Span::raw(" Delete  "),
         Span::styled("[q]", Style::default().fg(Color::Green)),

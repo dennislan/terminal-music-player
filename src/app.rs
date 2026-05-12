@@ -53,6 +53,15 @@ impl App {
         })
     }
 
+    fn save_current_position(&mut self) {
+        if let Some(ref alias) = self.current_song {
+            let pos = self.current_position;
+            if let Some(song) = self.playlist.songs.iter_mut().find(|s| &s.alias == alias) {
+                song.last_position = pos;
+            }
+        }
+    }
+
     pub fn poll_events(&mut self) {
         while let Some(event) = self.player.try_recv() {
             match event {
@@ -65,7 +74,6 @@ impl App {
                     self.is_buffering = false;
                     self.current_song = Some(alias.clone());
                     self.is_paused = false;
-                    self.current_position = 0.0;
                     self.total_duration = duration;
                     self.status_message = Some(format!("Now playing: {}", alias));
                 }
@@ -74,6 +82,7 @@ impl App {
                 }
                 PlayerEvent::Paused => {
                     self.is_paused = true;
+                    self.save_current_position();
                     self.status_message = Some("Paused".to_string());
                 }
                 PlayerEvent::Resumed => {
@@ -81,6 +90,7 @@ impl App {
                     self.status_message = Some("Resumed".to_string());
                 }
                 PlayerEvent::Stopped => {
+                    self.save_current_position();
                     self.current_song = None;
                     self.is_paused = false;
                     self.is_buffering = false;
@@ -88,6 +98,7 @@ impl App {
                     self.status_message = Some("Stopped".to_string());
                 }
                 PlayerEvent::Finished => {
+                    self.save_current_position();
                     self.current_song = None;
                     self.is_paused = false;
                     self.is_buffering = false;
@@ -99,6 +110,33 @@ impl App {
                     self.status_message = Some(format!("Error: {}", msg));
                 }
             }
+        }
+    }
+
+    pub fn save_playlist(&self) {
+        if let Err(e) = self.playlist.save() {
+            eprintln!("Failed to save playlist: {}", e);
+        }
+    }
+
+    pub fn save_current_position_quiet(&mut self) {
+        if let Some(ref alias) = self.current_song.clone() {
+            let pos = self.current_position;
+            if let Some(song) = self.playlist.songs.iter_mut().find(|s| &s.alias == alias) {
+                song.last_position = pos;
+            }
+        }
+    }
+
+    pub fn reset_position(&mut self) {
+        if let Some(ref alias) = self.current_song.clone() {
+            if let Some(song) = self.playlist.songs.iter_mut().find(|s| &s.alias == alias) {
+                song.last_position = 0.0;
+            }
+            self.player.send(PlayerCommand::SeekTo(0.0));
+            self.current_position = 0.0;
+            self.save_playlist();
+            self.status_message = Some("Position reset".to_string());
         }
     }
 
@@ -136,7 +174,7 @@ impl App {
             return;
         }
 
-        self.playlist.songs.push(Song { url, alias });
+        self.playlist.songs.push(Song { url, alias, last_position: 0.0 });
 
         if let Err(e) = self.playlist.save() {
             self.status_message = Some(format!("Save error: {}", e));
