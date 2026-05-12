@@ -104,7 +104,18 @@ impl App {
                     self.is_paused = false;
                     self.is_buffering = false;
                     self.current_position = 0.0;
-                    self.status_message = Some("Playback finished".to_string());
+
+                    if !self.playlist.songs.is_empty() {
+                        let next = (self.selected_index + 1) % self.playlist.songs.len();
+                        self.selected_index = next;
+                        self.play_selected();
+                        self.status_message = Some(format!(
+                            "Auto-playing next: {}",
+                            self.playlist.songs[next].alias
+                        ));
+                    } else {
+                        self.status_message = Some("No songs. Press [a] to add a Bilibili URL.".to_string());
+                    }
                 }
                 PlayerEvent::Error(msg) => {
                     self.is_buffering = false;
