@@ -164,8 +164,6 @@ fn draw_playlist(frame: &mut Frame, app: &App) {
         Span::raw(" Pause  "),
         Span::styled("[s]", Style::default().fg(Color::Green)),
         Span::raw(" Stop  "),
-        Span::styled("[e]", Style::default().fg(Color::Green)),
-        Span::raw(" Edit  "),
         Span::styled("[r]", Style::default().fg(Color::Green)),
         Span::raw(" Reset  "),
         Span::styled("[d]", Style::default().fg(Color::Green)),
@@ -217,6 +215,18 @@ fn draw_add_song(frame: &mut Frame, app: &App) {
         );
     frame.render_widget(alias_input, chunks[1]);
 
+    let (cx, cy) = match app.input_focus {
+        InputField::Url => {
+            let r = chunks[0];
+            (r.x + 1 + app.input_url.len() as u16, r.y + 1)
+        }
+        InputField::Alias => {
+            let r = chunks[1];
+            (r.x + 1 + app.input_alias.len() as u16, r.y + 1)
+        }
+    };
+    frame.set_cursor_position((cx, cy));
+
     let help = Paragraph::new(Line::from(vec![
         Span::styled("[Tab]", Style::default().fg(Color::Green)),
         Span::raw(" Switch  "),
@@ -251,6 +261,9 @@ fn draw_edit_alias(frame: &mut Frame, app: &App) {
                 .title(" Edit alias "),
         );
     frame.render_widget(alias_input, chunks[0]);
+
+    let r = chunks[0];
+    frame.set_cursor_position((r.x + 1 + app.input_alias.len() as u16, r.y + 1));
 
     let help = Paragraph::new(Line::from(vec![
         Span::styled("[Enter]", Style::default().fg(Color::Green)),

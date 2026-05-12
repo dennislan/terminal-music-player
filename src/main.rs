@@ -103,6 +103,12 @@ fn handle_playlist_key(app: &mut App, key: event::KeyEvent) {
         KeyCode::Down | KeyCode::Char('j') => {
             app.select_down();
         }
+        KeyCode::Left => {
+            app.seek_relative(-10.0);
+        }
+        KeyCode::Right => {
+            app.seek_relative(10.0);
+        }
         _ => {}
     }
 }

@@ -230,6 +230,20 @@ impl App {
         self.screen = Screen::Playlist;
     }
 
+    pub fn seek_relative(&mut self, offset_secs: f64) {
+        if self.current_song.is_none() {
+            return;
+        }
+        let new_pos = (self.current_position + offset_secs).clamp(0.0, self.total_duration);
+        self.player.send(PlayerCommand::SeekTo(new_pos));
+        self.current_position = new_pos;
+        if offset_secs < 0.0 {
+            self.status_message = Some(format!("Seek: {}s back", offset_secs.abs() as i64));
+        } else {
+            self.status_message = Some(format!("Seek: {}s forward", offset_secs as i64));
+        }
+    }
+
     pub fn select_up(&mut self) {
         if self.selected_index > 0 {
             self.selected_index -= 1;
