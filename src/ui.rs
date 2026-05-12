@@ -1,0 +1,224 @@
+use crate::app::{App, InputField, Screen};
+use ratatui::layout::{Constraint, Layout};
+use ratatui::style::{Color, Modifier, Style};
+use ratatui::text::{Line, Span};
+use ratatui::widgets::{Block, Borders, Gauge, List, ListItem, Paragraph, Wrap};
+use ratatui::Frame;
+
+pub fn draw(frame: &mut Frame, app: &App) {
+    match app.screen {
+        Screen::Playlist => draw_playlist(frame, app),
+        Screen::AddSong => draw_add_song(frame, app),
+    }
+}
+
+fn format_time(secs: f64) -> String {
+    if secs <= 0.0 {
+        return "00:00".to_string();
+    }
+    let total_secs = secs as u64;
+    let h = total_secs / 3600;
+    let m = (total_secs % 3600) / 60;
+    let s = total_secs % 60;
+    if h > 0 {
+        format!("{:02}:{:02}:{:02}", h, m, s)
+    } else {
+        format!("{:02}:{:02}", m, s)
+    }
+}
+
+fn draw_playlist(frame: &mut Frame, app: &App) {
+    let area = frame.area();
+
+    let chunks = Layout::vertical([
+        Constraint::Min(1),
+        Constraint::Length(3),
+        Constraint::Length(1),
+    ])
+    .split(area);
+
+    let items: Vec<ListItem> = app
+        .playlist
+        .songs
+        .iter()
+        .enumerate()
+        .map(|(i, song)| {
+            let is_selected = i == app.selected_index;
+            let is_current = app.current_song.as_deref() == Some(&song.alias);
+
+            let prefix = if is_current {
+                if app.is_paused {
+                    " \u{23F8} "
+                } else {
+                    " \u{25B6} "
+                }
+            } else if is_selected {
+                " \u{203A} "
+            } else {
+                "   "
+            };
+
+            let num = i + 1;
+            let content = Line::raw(format!("{}{:>3}. {}", prefix, num, song.alias));
+
+            if is_current {
+                ListItem::new(content)
+                    .style(Style::default().fg(Color::Cyan).add_modifier(Modifier::BOLD))
+            } else if is_selected {
+                ListItem::new(content).style(Style::default().add_modifier(Modifier::REVERSED))
+            } else {
+                ListItem::new(content)
+            }
+        })
+        .collect();
+
+    let list = List::new(items).block(
+        Block::default()
+            .borders(Borders::ALL)
+            .title(" Playlist "),
+    );
+    frame.render_widget(list, chunks[0]);
+
+    let has_progress = app.current_song.is_some()
+        && (app.total_duration > 0.0 || app.is_buffering);
+
+    let status_chunks = Layout::horizontal([
+        Constraint::Percentage(50),
+        Constraint::Percentage(50),
+    ])
+    .split(chunks[1]);
+
+    let status_text = if app.is_buffering {
+        if let Some(alias) = &app.current_song {
+            format!("Downloading: {} ...", alias)
+        } else {
+            "Downloading...".to_string()
+        }
+    } else {
+        match (&app.current_song, &app.is_paused) {
+            (Some(alias), false) => format!("Now playing: {}", alias),
+            (Some(alias), true) => format!("Paused: {}", alias),
+            (None, _) => match &app.status_message {
+                Some(msg) => msg.clone(),
+                None => "No song playing. Press [a] to add a Bilibili URL.".to_string(),
+            },
+        }
+    };
+
+    let is_error = app
+        .status_message
+        .as_ref()
+        .map_or(false, |s| s.starts_with("Error:"));
+
+    let status_style = if is_error {
+        Style::default().fg(Color::Red).add_modifier(Modifier::BOLD)
+    } else if app.is_buffering {
+        Style::default().fg(Color::Yellow)
+    } else {
+        Style::default()
+    };
+
+    let status_bar = Paragraph::new(Line::raw(status_text))
+        .style(status_style)
+        .block(Block::default().borders(Borders::ALL).title(" Status "))
+        .wrap(Wrap { trim: true });
+    frame.render_widget(status_bar, status_chunks[0]);
+
+    if has_progress && app.total_duration > 0.0 {
+        let ratio = (app.current_position / app.total_duration).clamp(0.0, 1.0) as f64;
+        let time_str = format!(
+            " {} / {} ",
+            format_time(app.current_position),
+            format_time(app.total_duration)
+        );
+        let gauge = Gauge::default()
+            .block(Block::default().borders(Borders::ALL).title(" Progress "))
+            .gauge_style(
+                Style::default()
+                    .fg(Color::Cyan)
+                    .bg(Color::DarkGray)
+                    .add_modifier(Modifier::BOLD),
+            )
+            .ratio(ratio)
+            .label(time_str);
+        frame.render_widget(gauge, status_chunks[1]);
+    } else if app.is_buffering {
+        let gauge = Gauge::default()
+            .block(Block::default().borders(Borders::ALL).title(" Progress "))
+            .ratio(0.0)
+            .label(" Buffering... ");
+        frame.render_widget(gauge, status_chunks[1]);
+    } else {
+        let empty = Paragraph::new(Line::raw(""))
+            .block(Block::default().borders(Borders::ALL).title(" Progress "));
+        frame.render_widget(empty, status_chunks[1]);
+    }
+
+    let help = Paragraph::new(Line::from(vec![
+        Span::styled("[a]", Style::default().fg(Color::Green)),
+        Span::raw(" Add  "),
+        Span::styled("[Enter]", Style::default().fg(Color::Green)),
+        Span::raw(" Play  "),
+        Span::styled("[Space]", Style::default().fg(Color::Green)),
+        Span::raw(" Pause  "),
+        Span::styled("[s]", Style::default().fg(Color::Green)),
+        Span::raw(" Stop  "),
+        Span::styled("[d]", Style::default().fg(Color::Green)),
+        Span::raw(" Delete  "),
+        Span::styled("[q]", Style::default().fg(Color::Green)),
+        Span::raw(" Quit"),
+    ]));
+    frame.render_widget(help, chunks[2]);
+}
+
+fn draw_add_song(frame: &mut Frame, app: &App) {
+    let area = frame.area();
+
+    let vertical = Layout::vertical([Constraint::Percentage(30); 3]);
+    let input_area = vertical.split(area)[1];
+
+    let horizontal =
+        Layout::horizontal([Constraint::Percentage(20), Constraint::Percentage(60), Constraint::Percentage(20)]);
+    let input_area = horizontal.split(input_area)[1];
+
+    let chunks = Layout::vertical([
+        Constraint::Length(3),
+        Constraint::Length(3),
+        Constraint::Length(3),
+    ])
+    .split(input_area);
+
+    let url_style = if app.input_focus == InputField::Url {
+        Style::default().fg(Color::Yellow)
+    } else {
+        Style::default()
+    };
+    let url_input = Paragraph::new(app.input_url.as_str())
+        .style(url_style)
+        .block(Block::default().borders(Borders::ALL).title(" Bilibili URL "));
+    frame.render_widget(url_input, chunks[0]);
+
+    let alias_style = if app.input_focus == InputField::Alias {
+        Style::default().fg(Color::Yellow)
+    } else {
+        Style::default()
+    };
+    let alias_input = Paragraph::new(app.input_alias.as_str())
+        .style(alias_style)
+        .block(
+            Block::default()
+                .borders(Borders::ALL)
+                .title(" Alias (friendly name) "),
+        );
+    frame.render_widget(alias_input, chunks[1]);
+
+    let help = Paragraph::new(Line::from(vec![
+        Span::styled("[Tab]", Style::default().fg(Color::Green)),
+        Span::raw(" Switch  "),
+        Span::styled("[Enter]", Style::default().fg(Color::Green)),
+        Span::raw(" Confirm  "),
+        Span::styled("[Esc]", Style::default().fg(Color::Green)),
+        Span::raw(" Cancel"),
+    ]));
+    frame.render_widget(help, chunks[2]);
+}

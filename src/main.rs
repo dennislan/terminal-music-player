@@ -1,0 +1,130 @@
+mod app;
+mod bilibili;
+mod playlist;
+mod player;
+mod ui;
+
+use anyhow::Result;
+use app::{App, InputField, Screen};
+use crossterm::event::{self, Event, KeyCode, KeyEventKind};
+use crossterm::terminal::{
+    disable_raw_mode, enable_raw_mode, EnterAlternateScreen, LeaveAlternateScreen,
+};
+use crossterm::ExecutableCommand;
+use ratatui::backend::CrosstermBackend;
+use ratatui::Terminal;
+use std::io;
+use std::time::Duration;
+
+fn main() -> Result<()> {
+    enable_raw_mode()?;
+    let mut stdout = io::stdout();
+    stdout.execute(EnterAlternateScreen)?;
+    let backend = CrosstermBackend::new(stdout);
+    let mut terminal = Terminal::new(backend)?;
+
+    let mut app = App::new()?;
+
+    let res = run_app(&mut terminal, &mut app);
+
+    disable_raw_mode()?;
+    terminal.backend_mut().execute(LeaveAlternateScreen)?;
+    terminal.show_cursor()?;
+
+    res
+}
+
+fn run_app<B: ratatui::backend::Backend>(
+    terminal: &mut Terminal<B>,
+    app: &mut App,
+) -> Result<()>
+where
+    <B as ratatui::backend::Backend>::Error: Send + Sync + 'static,
+{
+    loop {
+        app.poll_events();
+        terminal.draw(|f| ui::draw(f, app))?;
+
+        if app.should_quit {
+            break;
+        }
+
+        if event::poll(Duration::from_millis(200))? {
+            if let Event::Key(key) = event::read()? {
+                if key.kind == KeyEventKind::Press {
+                    match app.screen {
+                        Screen::Playlist => handle_playlist_key(app, key),
+                        Screen::AddSong => handle_add_song_key(app, key),
+                    }
+                }
+            }
+        }
+    }
+
+    Ok(())
+}
+
+fn handle_playlist_key(app: &mut App, key: event::KeyEvent) {
+    match key.code {
+        KeyCode::Char('q') => {
+            app.should_quit = true;
+        }
+        KeyCode::Char('a') => {
+            app.screen = Screen::AddSong;
+            app.input_url.clear();
+            app.input_alias.clear();
+            app.input_focus = InputField::Url;
+            app.status_message = None;
+        }
+        KeyCode::Char('d') => {
+            app.delete_selected();
+        }
+        KeyCode::Enter => {
+            app.play_selected();
+        }
+        KeyCode::Char(' ') => {
+            app.toggle_pause();
+        }
+        KeyCode::Char('s') => {
+            app.stop();
+        }
+        KeyCode::Up | KeyCode::Char('k') => {
+            app.select_up();
+        }
+        KeyCode::Down | KeyCode::Char('j') => {
+            app.select_down();
+        }
+        _ => {}
+    }
+}
+
+fn handle_add_song_key(app: &mut App, key: event::KeyEvent) {
+    match key.code {
+        KeyCode::Esc => {
+            app.screen = Screen::Playlist;
+            app.status_message = None;
+        }
+        KeyCode::Tab => {
+            app.input_focus = match app.input_focus {
+                InputField::Url => InputField::Alias,
+                InputField::Alias => InputField::Url,
+            };
+        }
+        KeyCode::Enter => {
+            app.add_song();
+        }
+        KeyCode::Char(c) => match app.input_focus {
+            InputField::Url => app.input_url.push(c),
+            InputField::Alias => app.input_alias.push(c),
+        },
+        KeyCode::Backspace => match app.input_focus {
+            InputField::Url => {
+                app.input_url.pop();
+            }
+            InputField::Alias => {
+                app.input_alias.pop();
+            }
+        },
+        _ => {}
+    }
+}

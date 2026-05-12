@@ -1,0 +1,178 @@
+use crate::playlist::{Playlist, Song};
+use crate::player::{Player, PlayerCommand, PlayerEvent};
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Screen {
+    Playlist,
+    AddSong,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum InputField {
+    Url,
+    Alias,
+}
+
+pub struct App {
+    pub playlist: Playlist,
+    pub player: Player,
+    pub screen: Screen,
+    pub selected_index: usize,
+    pub current_song: Option<String>,
+    pub is_paused: bool,
+    pub is_buffering: bool,
+    pub current_position: f64,
+    pub total_duration: f64,
+    pub status_message: Option<String>,
+    pub input_url: String,
+    pub input_alias: String,
+    pub input_focus: InputField,
+    pub should_quit: bool,
+}
+
+impl App {
+    pub fn new() -> anyhow::Result<Self> {
+        let playlist = Playlist::load()?;
+        let player = Player::new();
+
+        Ok(App {
+            playlist,
+            player,
+            screen: Screen::Playlist,
+            selected_index: 0,
+            current_song: None,
+            is_paused: false,
+            is_buffering: false,
+            current_position: 0.0,
+            total_duration: 0.0,
+            status_message: None,
+            input_url: String::new(),
+            input_alias: String::new(),
+            input_focus: InputField::Url,
+            should_quit: false,
+        })
+    }
+
+    pub fn poll_events(&mut self) {
+        while let Some(event) = self.player.try_recv() {
+            match event {
+                PlayerEvent::Buffering(alias) => {
+                    self.is_buffering = true;
+                    self.current_song = Some(alias.clone());
+                    self.status_message = Some(format!("Downloading: {}", alias));
+                }
+                PlayerEvent::Started(alias, duration) => {
+                    self.is_buffering = false;
+                    self.current_song = Some(alias.clone());
+                    self.is_paused = false;
+                    self.current_position = 0.0;
+                    self.total_duration = duration;
+                    self.status_message = Some(format!("Now playing: {}", alias));
+                }
+                PlayerEvent::Position(pos) => {
+                    self.current_position = pos.as_secs_f64();
+                }
+                PlayerEvent::Paused => {
+                    self.is_paused = true;
+                    self.status_message = Some("Paused".to_string());
+                }
+                PlayerEvent::Resumed => {
+                    self.is_paused = false;
+                    self.status_message = Some("Resumed".to_string());
+                }
+                PlayerEvent::Stopped => {
+                    self.current_song = None;
+                    self.is_paused = false;
+                    self.is_buffering = false;
+                    self.current_position = 0.0;
+                    self.status_message = Some("Stopped".to_string());
+                }
+                PlayerEvent::Finished => {
+                    self.current_song = None;
+                    self.is_paused = false;
+                    self.is_buffering = false;
+                    self.current_position = 0.0;
+                    self.status_message = Some("Playback finished".to_string());
+                }
+                PlayerEvent::Error(msg) => {
+                    self.is_buffering = false;
+                    self.status_message = Some(format!("Error: {}", msg));
+                }
+            }
+        }
+    }
+
+    pub fn play_selected(&self) {
+        if let Some(song) = self.playlist.songs.get(self.selected_index) {
+            self.player.send(PlayerCommand::Play(song.clone()));
+        }
+    }
+
+    pub fn toggle_pause(&self) {
+        self.player.send(PlayerCommand::PauseResume);
+    }
+
+    pub fn stop(&self) {
+        self.player.send(PlayerCommand::Stop);
+    }
+
+    pub fn add_song(&mut self) {
+        let url = self.input_url.trim().to_string();
+        let alias = self.input_alias.trim().to_string();
+
+        if url.is_empty() || alias.is_empty() {
+            self.status_message = Some("Both URL and alias are required".to_string());
+            return;
+        }
+
+        if !url.contains("bilibili.com") && !url.contains("b23.tv") {
+            self.status_message = Some(
+                "URL does not look like a Bilibili link. Proceeding anyway...".to_string(),
+            );
+        }
+
+        if self.playlist.songs.iter().any(|s| s.alias == alias) {
+            self.status_message = Some("Alias already exists".to_string());
+            return;
+        }
+
+        self.playlist.songs.push(Song { url, alias });
+
+        if let Err(e) = self.playlist.save() {
+            self.status_message = Some(format!("Save error: {}", e));
+        } else {
+            self.status_message = Some("Song added".to_string());
+        }
+
+        self.input_url.clear();
+        self.input_alias.clear();
+        self.screen = Screen::Playlist;
+    }
+
+    pub fn delete_selected(&mut self) {
+        if self.selected_index >= self.playlist.songs.len() {
+            return;
+        }
+        self.playlist.songs.remove(self.selected_index);
+        if self.selected_index > 0 && self.selected_index >= self.playlist.songs.len() {
+            self.selected_index = self.playlist.songs.len().saturating_sub(1);
+        }
+        if let Err(e) = self.playlist.save() {
+            self.status_message = Some(format!("Save error: {}", e));
+        } else {
+            self.status_message = Some("Song deleted".to_string());
+        }
+    }
+
+    pub fn select_up(&mut self) {
+        if self.selected_index > 0 {
+            self.selected_index -= 1;
+        }
+    }
+
+    pub fn select_down(&mut self) {
+        if self.selected_index + 1 < self.playlist.songs.len() {
+            self.selected_index += 1;
+        }
+    }
+}
