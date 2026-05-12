@@ -200,7 +200,9 @@ impl App {
         }
     }
 
-    pub fn play_selected(&self) {
+    pub fn play_selected(&mut self) {
+        self.save_current_position();
+        self.save_playlist();
         if let Some(song) = self.playlist.songs.get(self.selected_index) {
             self.player.send(PlayerCommand::Play(song.clone()));
         }
