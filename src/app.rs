@@ -1,3 +1,4 @@
+pub use crate::playlist::PlayMode;
 use crate::playlist::{Playlist, Song};
 use crate::player::{Player, PlayerCommand, PlayerEvent};
 use rand::RngExt;
@@ -16,13 +17,6 @@ pub enum Screen {
 pub enum InputField {
     Url,
     Alias,
-}
-
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum PlayMode {
-    RepeatOne,
-    Sequential,
-    Shuffle,
 }
 
 pub struct App {
@@ -56,6 +50,7 @@ impl App {
         } else {
             Some("Press [Enter] to play".to_string())
         };
+        let play_mode = playlist.play_mode;
 
         Ok(App {
             playlist,
@@ -72,7 +67,7 @@ impl App {
             input_alias: String::new(),
             input_focus: InputField::Url,
             should_quit: false,
-            play_mode: PlayMode::Sequential,
+            play_mode,
             status_restore: None,
             delete_target: 0,
             error_message: String::new(),
@@ -311,6 +306,8 @@ impl App {
             PlayMode::Sequential => PlayMode::Shuffle,
             PlayMode::Shuffle => PlayMode::RepeatOne,
         };
+        self.playlist.play_mode = self.play_mode;
+        self.save_playlist();
         let name = match self.play_mode {
             PlayMode::RepeatOne => "Repeat One",
             PlayMode::Sequential => "Sequential",

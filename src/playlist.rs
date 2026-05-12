@@ -2,6 +2,14 @@ use anyhow::Result;
 use serde::{Deserialize, Serialize};
 use std::path::PathBuf;
 
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, Default)]
+pub enum PlayMode {
+    RepeatOne,
+    #[default]
+    Sequential,
+    Shuffle,
+}
+
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct Song {
     pub url: String,
@@ -13,6 +21,8 @@ pub struct Song {
 #[derive(Debug, Clone, Serialize, Deserialize, Default)]
 pub struct Playlist {
     pub songs: Vec<Song>,
+    #[serde(default)]
+    pub play_mode: PlayMode,
 }
 
 impl Playlist {
