@@ -2,7 +2,7 @@ use crate::app::{App, InputField, PlayMode, Screen};
 use ratatui::layout::{Constraint, Layout};
 use ratatui::style::{Color, Modifier, Style};
 use ratatui::text::{Line, Span};
-use ratatui::widgets::{Block, Borders, Gauge, List, ListItem, Paragraph, Wrap};
+use ratatui::widgets::{Block, Borders, Clear, Gauge, List, ListItem, Paragraph, Wrap};
 use ratatui::Frame;
 
 pub fn draw(frame: &mut Frame, app: &App) {
@@ -10,6 +10,10 @@ pub fn draw(frame: &mut Frame, app: &App) {
         Screen::Playlist => draw_playlist(frame, app),
         Screen::AddSong => draw_add_song(frame, app),
         Screen::EditAlias => draw_edit_alias(frame, app),
+        Screen::ConfirmDelete => {
+            draw_playlist(frame, app);
+            draw_confirm_delete(frame, app);
+        }
     }
 }
 
@@ -294,4 +298,53 @@ fn draw_edit_alias(frame: &mut Frame, app: &App) {
         Span::raw(" Cancel"),
     ]));
     frame.render_widget(help, chunks[1]);
+}
+
+fn draw_confirm_delete(frame: &mut Frame, app: &App) {
+    let area = frame.area();
+
+    let vert = Layout::vertical([
+        Constraint::Min(0),
+        Constraint::Length(7),
+        Constraint::Min(0),
+    ])
+    .split(area);
+
+    let horiz = Layout::horizontal([
+        Constraint::Min(0),
+        Constraint::Length(38),
+        Constraint::Min(0),
+    ])
+    .split(vert[1]);
+
+    frame.render_widget(Clear, horiz[1]);
+
+    let alias = app
+        .playlist
+        .songs
+        .get(app.delete_target)
+        .map(|s| s.alias.as_str())
+        .unwrap_or("unknown");
+
+    let text = vec![
+        Line::from(format!(" Delete \"{}\"?", alias)),
+        Line::from(String::new()),
+        Line::from(vec![
+            Span::styled("[y]", Style::default().fg(Color::Green)),
+            Span::raw(" Yes  "),
+            Span::styled("[n]", Style::default().fg(Color::Green)),
+            Span::raw(" No"),
+        ]),
+    ];
+
+    let dialog = Paragraph::new(text)
+        .alignment(ratatui::layout::Alignment::Center)
+        .block(
+            Block::default()
+                .borders(Borders::ALL)
+                .style(Style::default().fg(Color::Yellow))
+                .title(" Confirm "),
+        );
+
+    frame.render_widget(dialog, horiz[1]);
 }

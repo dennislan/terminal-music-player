@@ -8,6 +8,7 @@ pub enum Screen {
     Playlist,
     AddSong,
     EditAlias,
+    ConfirmDelete,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -40,6 +41,7 @@ pub struct App {
     pub should_quit: bool,
     pub play_mode: PlayMode,
     pub status_restore: Option<(String, Instant)>,
+    pub delete_target: usize,
 }
 
 impl App {
@@ -70,6 +72,7 @@ impl App {
             should_quit: false,
             play_mode: PlayMode::Sequential,
             status_restore: None,
+            delete_target: 0,
         })
     }
 

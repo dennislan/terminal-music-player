@@ -57,6 +57,7 @@ where
                         Screen::Playlist => handle_playlist_key(app, key),
                         Screen::AddSong => handle_add_song_key(app, key),
                         Screen::EditAlias => handle_edit_alias_key(app, key),
+                        Screen::ConfirmDelete => handle_confirm_delete_key(app, key),
                     }
                 }
             }
@@ -81,7 +82,11 @@ fn handle_playlist_key(app: &mut App, key: event::KeyEvent) {
             app.status_message = None;
         }
         KeyCode::Char('d') => {
-            app.delete_selected();
+            if !app.playlist.songs.is_empty() {
+                app.delete_target = app.selected_index;
+                app.screen = Screen::ConfirmDelete;
+                app.status_message = None;
+            }
         }
         KeyCode::Char('e') => {
             app.edit_selected();
@@ -128,6 +133,22 @@ fn handle_edit_alias_key(app: &mut App, key: event::KeyEvent) {
         }
         KeyCode::Backspace => {
             app.input_alias.pop();
+        }
+        _ => {}
+    }
+}
+
+fn handle_confirm_delete_key(app: &mut App, key: event::KeyEvent) {
+    match key.code {
+        KeyCode::Char('y') | KeyCode::Enter => {
+            let target = app.delete_target;
+            app.selected_index = target;
+            app.delete_selected();
+            app.screen = Screen::Playlist;
+        }
+        KeyCode::Char('n') | KeyCode::Esc => {
+            app.screen = Screen::Playlist;
+            app.status_message = None;
         }
         _ => {}
     }
