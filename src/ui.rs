@@ -9,6 +9,7 @@ pub fn draw(frame: &mut Frame, app: &App) {
     match app.screen {
         Screen::Playlist => draw_playlist(frame, app),
         Screen::AddSong => draw_add_song(frame, app),
+        Screen::EditAlias => draw_edit_alias(frame, app),
     }
 }
 
@@ -163,6 +164,8 @@ fn draw_playlist(frame: &mut Frame, app: &App) {
         Span::raw(" Pause  "),
         Span::styled("[s]", Style::default().fg(Color::Green)),
         Span::raw(" Stop  "),
+        Span::styled("[e]", Style::default().fg(Color::Green)),
+        Span::raw(" Edit  "),
         Span::styled("[r]", Style::default().fg(Color::Green)),
         Span::raw(" Reset  "),
         Span::styled("[d]", Style::default().fg(Color::Green)),
@@ -223,4 +226,37 @@ fn draw_add_song(frame: &mut Frame, app: &App) {
         Span::raw(" Cancel"),
     ]));
     frame.render_widget(help, chunks[2]);
+}
+
+fn draw_edit_alias(frame: &mut Frame, app: &App) {
+    let area = frame.area();
+    let vertical = Layout::vertical([Constraint::Percentage(35); 3]);
+    let input_area = vertical.split(area)[1];
+
+    let horizontal =
+        Layout::horizontal([Constraint::Percentage(20), Constraint::Percentage(60), Constraint::Percentage(20)]);
+    let input_area = horizontal.split(input_area)[1];
+
+    let chunks = Layout::vertical([
+        Constraint::Length(3),
+        Constraint::Length(3),
+    ])
+    .split(input_area);
+
+    let alias_input = Paragraph::new(app.input_alias.as_str())
+        .style(Style::default().fg(Color::Yellow))
+        .block(
+            Block::default()
+                .borders(Borders::ALL)
+                .title(" Edit alias "),
+        );
+    frame.render_widget(alias_input, chunks[0]);
+
+    let help = Paragraph::new(Line::from(vec![
+        Span::styled("[Enter]", Style::default().fg(Color::Green)),
+        Span::raw(" Save  "),
+        Span::styled("[Esc]", Style::default().fg(Color::Green)),
+        Span::raw(" Cancel"),
+    ]));
+    frame.render_widget(help, chunks[1]);
 }

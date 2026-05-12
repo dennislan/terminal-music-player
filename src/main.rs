@@ -55,6 +55,7 @@ where
                     match app.screen {
                         Screen::Playlist => handle_playlist_key(app, key),
                         Screen::AddSong => handle_add_song_key(app, key),
+                        Screen::EditAlias => handle_edit_alias_key(app, key),
                     }
                 }
             }
@@ -81,6 +82,9 @@ fn handle_playlist_key(app: &mut App, key: event::KeyEvent) {
         KeyCode::Char('d') => {
             app.delete_selected();
         }
+        KeyCode::Char('e') => {
+            app.edit_selected();
+        }
         KeyCode::Enter => {
             app.play_selected();
         }
@@ -98,6 +102,25 @@ fn handle_playlist_key(app: &mut App, key: event::KeyEvent) {
         }
         KeyCode::Down | KeyCode::Char('j') => {
             app.select_down();
+        }
+        _ => {}
+    }
+}
+
+fn handle_edit_alias_key(app: &mut App, key: event::KeyEvent) {
+    match key.code {
+        KeyCode::Esc => {
+            app.screen = Screen::Playlist;
+            app.status_message = None;
+        }
+        KeyCode::Enter => {
+            app.update_alias();
+        }
+        KeyCode::Char(c) => {
+            app.input_alias.push(c);
+        }
+        KeyCode::Backspace => {
+            app.input_alias.pop();
         }
         _ => {}
     }

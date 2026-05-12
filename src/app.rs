@@ -5,6 +5,7 @@ use crate::player::{Player, PlayerCommand, PlayerEvent};
 pub enum Screen {
     Playlist,
     AddSong,
+    EditAlias,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -200,6 +201,33 @@ impl App {
         } else {
             self.status_message = Some("Song deleted".to_string());
         }
+    }
+
+    pub fn edit_selected(&mut self) {
+        if let Some(song) = self.playlist.songs.get(self.selected_index) {
+            self.input_url = song.url.clone();
+            self.input_alias = song.alias.clone();
+            self.input_focus = InputField::Alias;
+            self.screen = Screen::EditAlias;
+            self.status_message = None;
+        }
+    }
+
+    pub fn update_alias(&mut self) {
+        let new_alias = self.input_alias.trim().to_string();
+        if new_alias.is_empty() {
+            self.status_message = Some("Alias cannot be empty".to_string());
+            return;
+        }
+        if let Some(song) = self.playlist.songs.get_mut(self.selected_index) {
+            song.alias = new_alias;
+        }
+        if let Err(e) = self.playlist.save() {
+            self.status_message = Some(format!("Save error: {}", e));
+        } else {
+            self.status_message = Some("Alias updated".to_string());
+        }
+        self.screen = Screen::Playlist;
     }
 
     pub fn select_up(&mut self) {
