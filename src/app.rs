@@ -116,7 +116,13 @@ impl App {
                     self.status_message = Some("Resumed".to_string());
                 }
                 PlayerEvent::Finished => {
-                    self.save_current_position();
+                    // Reset last_position to 0 so replay (RepeatOne) doesn't seek to end
+                    if let Some(ref alias) = self.current_song {
+                        if let Some(song) = self.playlist.songs.iter_mut().find(|s| s.alias == *alias) {
+                            song.last_position = 0.0;
+                        }
+                    }
+                    self.save_playlist();
                     self.current_song = None;
                     self.is_paused = false;
                     self.is_buffering = false;
