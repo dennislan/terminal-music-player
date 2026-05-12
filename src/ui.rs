@@ -96,7 +96,9 @@ fn draw_playlist(frame: &mut Frame, app: &App) {
     ])
     .split(chunks[1]);
 
-    let status_text = if app.is_buffering {
+    let status_text = if app.status_restore.is_some() {
+        app.status_message.clone().unwrap_or_default()
+    } else if app.is_buffering {
         if let Some(alias) = &app.current_song {
             format!("Downloading: {} ...", alias)
         } else {
@@ -163,13 +165,16 @@ fn draw_playlist(frame: &mut Frame, app: &App) {
     }
 
     let mode_icon = match app.play_mode {
-        PlayMode::RepeatOne => "\u{1F502}",
-        PlayMode::Sequential => "\u{1F501}",
-        PlayMode::Shuffle => "\u{1F500}",
+        PlayMode::RepeatOne => "\u{21BA}1",
+        PlayMode::Sequential => "\u{21BA}",
+        PlayMode::Shuffle => "\u{21C4}",
     };
-    let mode_block = Paragraph::new(Line::raw(mode_icon))
-        .alignment(ratatui::layout::Alignment::Center)
-        .block(Block::default().borders(Borders::ALL).title(" Mode "));
+    let mode_block = Paragraph::new(Line::from(Span::styled(
+        mode_icon,
+        Style::default().fg(Color::Cyan).add_modifier(Modifier::BOLD),
+    )))
+    .alignment(ratatui::layout::Alignment::Center)
+    .block(Block::default().borders(Borders::ALL).title(" Mode "));
     frame.render_widget(mode_block, status_chunks[2]);
 
     let help = Paragraph::new(Line::from(vec![

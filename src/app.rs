@@ -1,6 +1,7 @@
 use crate::playlist::{Playlist, Song};
 use crate::player::{Player, PlayerCommand, PlayerEvent};
 use rand::RngExt;
+use std::time::Instant;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Screen {
@@ -38,6 +39,7 @@ pub struct App {
     pub input_focus: InputField,
     pub should_quit: bool,
     pub play_mode: PlayMode,
+    pub status_restore: Option<(String, Instant)>,
 }
 
 impl App {
@@ -61,6 +63,7 @@ impl App {
             input_focus: InputField::Url,
             should_quit: false,
             play_mode: PlayMode::Sequential,
+            status_restore: None,
         })
     }
 
@@ -276,12 +279,23 @@ impl App {
             PlayMode::Sequential => PlayMode::Shuffle,
             PlayMode::Shuffle => PlayMode::RepeatOne,
         };
-        let icon = match self.play_mode {
-            PlayMode::RepeatOne => "\u{1F502}",
-            PlayMode::Sequential => "\u{1F501}",
-            PlayMode::Shuffle => "\u{1F500}",
+        let name = match self.play_mode {
+            PlayMode::RepeatOne => "Repeat One",
+            PlayMode::Sequential => "Sequential",
+            PlayMode::Shuffle => "Shuffle",
         };
-        self.status_message = Some(format!("Play mode: {} ", icon));
+        let prev = self.status_message.clone().unwrap_or_default();
+        self.status_restore = Some((prev, Instant::now()));
+        self.status_message = Some(format!("Mode: {}", name));
+    }
+
+    pub fn check_status_timer(&mut self) {
+        if let Some((ref prev, start)) = self.status_restore {
+            if start.elapsed() >= std::time::Duration::from_secs(1) {
+                self.status_message = if prev.is_empty() { None } else { Some(prev.clone()) };
+                self.status_restore = None;
+            }
+        }
     }
 
     pub fn seek_relative(&mut self, offset_secs: f64) {

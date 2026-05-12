@@ -42,6 +42,7 @@ where
     <B as ratatui::backend::Backend>::Error: Send + Sync + 'static,
 {
     loop {
+        app.check_status_timer();
         app.poll_events();
         terminal.draw(|f| ui::draw(f, app))?;
 
