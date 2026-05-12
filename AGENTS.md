@@ -13,7 +13,7 @@ Terminal-based music player for Bilibili audio. Binary crate, no CI, no tests ye
 ## External dependency
 
 - **`yt-dlp`** must be installed and on `$PATH`. Used to download audio from Bilibili URLs. Install via `brew install yt-dlp`.
-- `ffmpeg` is also required by yt-dlp for audio format conversion.
+- `ffmpeg` is **not** required for this project. yt-dlp downloads AAC/m4a natively via `-f bestaudio` and pipes it to stdout without any remuxing.
 
 ## Commands
 
