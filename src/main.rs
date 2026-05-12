@@ -71,6 +71,7 @@ where
 fn handle_playlist_key(app: &mut App, key: event::KeyEvent) {
     match key.code {
         KeyCode::Char('q') => {
+            app.save_last_played();
             app.save_current_position_quiet();
             app.save_playlist();
             app.should_quit = true;

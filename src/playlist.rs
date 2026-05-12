@@ -23,6 +23,8 @@ pub struct Playlist {
     pub songs: Vec<Song>,
     #[serde(default)]
     pub play_mode: PlayMode,
+    #[serde(default)]
+    pub last_played_alias: Option<String>,
 }
 
 impl Playlist {

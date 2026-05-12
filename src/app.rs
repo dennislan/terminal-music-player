@@ -45,6 +45,12 @@ impl App {
         let playlist = Playlist::load()?;
         let player = Player::new();
 
+        let selected_index = playlist
+            .last_played_alias
+            .as_ref()
+            .and_then(|alias| playlist.songs.iter().position(|s| &s.alias == alias))
+            .unwrap_or(0);
+
         let status_message = if playlist.songs.is_empty() {
             Some("Press [a] to add bilibili music page url".to_string())
         } else {
@@ -56,7 +62,7 @@ impl App {
             playlist,
             player,
             screen: Screen::Playlist,
-            selected_index: 0,
+            selected_index,
             current_song: None,
             is_paused: false,
             is_buffering: false,
@@ -167,6 +173,14 @@ impl App {
                 }
             }
         }
+    }
+
+    pub fn save_last_played(&mut self) {
+        let alias = self
+            .current_song
+            .clone()
+            .or_else(|| self.playlist.songs.get(self.selected_index).map(|s| s.alias.clone()));
+        self.playlist.last_played_alias = alias;
     }
 
     pub fn save_playlist(&self) {
