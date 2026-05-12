@@ -297,6 +297,30 @@ impl App {
         }
     }
 
+    pub fn move_song_up(&mut self) {
+        if self.playlist.songs.len() < 2 || self.selected_index == 0 {
+            return;
+        }
+        let i = self.selected_index;
+        self.playlist.songs.swap(i, i - 1);
+        self.selected_index -= 1;
+        if let Err(e) = self.playlist.save() {
+            self.status_message = Some(format!("Save error: {}", e));
+        }
+    }
+
+    pub fn move_song_down(&mut self) {
+        if self.playlist.songs.len() < 2 || self.selected_index >= self.playlist.songs.len() - 1 {
+            return;
+        }
+        let i = self.selected_index;
+        self.playlist.songs.swap(i, i + 1);
+        self.selected_index += 1;
+        if let Err(e) = self.playlist.save() {
+            self.status_message = Some(format!("Save error: {}", e));
+        }
+    }
+
     pub fn update_alias(&mut self) {
         let new_alias = self.input_alias.trim().to_string();
         if new_alias.is_empty() {

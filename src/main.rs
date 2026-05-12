@@ -6,7 +6,7 @@ mod ui;
 
 use anyhow::Result;
 use app::{App, InputField, Screen};
-use crossterm::event::{self, Event, KeyCode, KeyEventKind};
+use crossterm::event::{self, Event, KeyCode, KeyEventKind, KeyModifiers};
 use crossterm::terminal::{
     disable_raw_mode, enable_raw_mode, EnterAlternateScreen, LeaveAlternateScreen,
 };
@@ -101,6 +101,12 @@ fn handle_playlist_key(app: &mut App, key: event::KeyEvent) {
         }
         KeyCode::Char('r') => {
             app.reset_position();
+        }
+        KeyCode::Up if key.modifiers.contains(KeyModifiers::ALT) => {
+            app.move_song_up();
+        }
+        KeyCode::Down if key.modifiers.contains(KeyModifiers::ALT) => {
+            app.move_song_down();
         }
         KeyCode::Up | KeyCode::Char('k') => {
             app.select_up();
