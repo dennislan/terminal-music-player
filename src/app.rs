@@ -1,5 +1,6 @@
 use crate::playlist::{Playlist, Song};
 use crate::player::{Player, PlayerCommand, PlayerEvent};
+use rand::RngExt;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Screen {
@@ -12,6 +13,13 @@ pub enum Screen {
 pub enum InputField {
     Url,
     Alias,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum PlayMode {
+    RepeatOne,
+    Sequential,
+    Shuffle,
 }
 
 pub struct App {
@@ -29,6 +37,7 @@ pub struct App {
     pub input_alias: String,
     pub input_focus: InputField,
     pub should_quit: bool,
+    pub play_mode: PlayMode,
 }
 
 impl App {
@@ -51,6 +60,7 @@ impl App {
             input_alias: String::new(),
             input_focus: InputField::Url,
             should_quit: false,
+            play_mode: PlayMode::Sequential,
         })
     }
 
@@ -105,17 +115,31 @@ impl App {
                     self.is_buffering = false;
                     self.current_position = 0.0;
 
-                    if !self.playlist.songs.is_empty() {
-                        let next = (self.selected_index + 1) % self.playlist.songs.len();
-                        self.selected_index = next;
-                        self.play_selected();
-                        self.status_message = Some(format!(
-                            "Auto-playing next: {}",
-                            self.playlist.songs[next].alias
-                        ));
-                    } else {
+                    if self.playlist.songs.is_empty() {
                         self.status_message = Some("No songs. Press [a] to add a Bilibili URL.".to_string());
+                        return;
                     }
+
+                    let next = match self.play_mode {
+                        PlayMode::RepeatOne => self.selected_index,
+                        PlayMode::Sequential => {
+                            (self.selected_index + 1) % self.playlist.songs.len()
+                        }
+                        PlayMode::Shuffle => {
+                            let mut rng = rand::rng();
+                            let mut idx = rng.random_range(0..self.playlist.songs.len());
+                            if self.playlist.songs.len() > 1 && idx == self.selected_index {
+                                idx = (idx + 1) % self.playlist.songs.len();
+                            }
+                            idx
+                        }
+                    };
+                    self.selected_index = next;
+                    self.play_selected();
+                    self.status_message = Some(format!(
+                        "Auto-playing next: {}",
+                        self.playlist.songs[next].alias
+                    ));
                 }
                 PlayerEvent::Error(msg) => {
                     self.is_buffering = false;
@@ -244,6 +268,20 @@ impl App {
             self.status_message = Some("Alias updated".to_string());
         }
         self.screen = Screen::Playlist;
+    }
+
+    pub fn cycle_play_mode(&mut self) {
+        self.play_mode = match self.play_mode {
+            PlayMode::RepeatOne => PlayMode::Sequential,
+            PlayMode::Sequential => PlayMode::Shuffle,
+            PlayMode::Shuffle => PlayMode::RepeatOne,
+        };
+        let icon = match self.play_mode {
+            PlayMode::RepeatOne => "\u{1F502}",
+            PlayMode::Sequential => "\u{1F501}",
+            PlayMode::Shuffle => "\u{1F500}",
+        };
+        self.status_message = Some(format!("Play mode: {} ", icon));
     }
 
     pub fn seek_relative(&mut self, offset_secs: f64) {

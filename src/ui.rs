@@ -1,4 +1,4 @@
-use crate::app::{App, InputField, Screen};
+use crate::app::{App, InputField, PlayMode, Screen};
 use ratatui::layout::{Constraint, Layout};
 use ratatui::style::{Color, Modifier, Style};
 use ratatui::text::{Line, Span};
@@ -90,8 +90,9 @@ fn draw_playlist(frame: &mut Frame, app: &App) {
         && (app.total_duration > 0.0 || app.is_buffering);
 
     let status_chunks = Layout::horizontal([
-        Constraint::Percentage(50),
-        Constraint::Percentage(50),
+        Constraint::Min(10),
+        Constraint::Min(10),
+        Constraint::Length(8),
     ])
     .split(chunks[1]);
 
@@ -136,7 +137,7 @@ fn draw_playlist(frame: &mut Frame, app: &App) {
         let time_str = format!(
             " {} / {} ",
             format_time(app.current_position),
-            format_time(app.total_duration)
+            format_time(app.total_duration),
         );
         let gauge = Gauge::default()
             .block(Block::default().borders(Borders::ALL).title(" Progress "))
@@ -161,6 +162,16 @@ fn draw_playlist(frame: &mut Frame, app: &App) {
         frame.render_widget(empty, status_chunks[1]);
     }
 
+    let mode_icon = match app.play_mode {
+        PlayMode::RepeatOne => "\u{1F502}",
+        PlayMode::Sequential => "\u{1F501}",
+        PlayMode::Shuffle => "\u{1F500}",
+    };
+    let mode_block = Paragraph::new(Line::raw(mode_icon))
+        .alignment(ratatui::layout::Alignment::Center)
+        .block(Block::default().borders(Borders::ALL).title(" Mode "));
+    frame.render_widget(mode_block, status_chunks[2]);
+
     let help = Paragraph::new(Line::from(vec![
         Span::styled("[a]", Style::default().fg(Color::Green)),
         Span::raw(" Add  "),
@@ -175,7 +186,9 @@ fn draw_playlist(frame: &mut Frame, app: &App) {
         Span::styled("[d]", Style::default().fg(Color::Green)),
         Span::raw(" Delete  "),
         Span::styled("[q]", Style::default().fg(Color::Green)),
-        Span::raw(" Quit"),
+        Span::raw(" Quit  "),
+        Span::styled("[m]", Style::default().fg(Color::Green)),
+        Span::raw(" Mode"),
     ]));
     frame.render_widget(help, chunks[2]);
 }

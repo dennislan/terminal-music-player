@@ -109,6 +109,9 @@ fn handle_playlist_key(app: &mut App, key: event::KeyEvent) {
         KeyCode::Right => {
             app.seek_relative(10.0);
         }
+        KeyCode::Char('m') => {
+            app.cycle_play_mode();
+        }
         _ => {}
     }
 }
