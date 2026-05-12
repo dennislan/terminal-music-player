@@ -58,6 +58,7 @@ where
                         Screen::AddSong => handle_add_song_key(app, key),
                         Screen::EditAlias => handle_edit_alias_key(app, key),
                         Screen::ConfirmDelete => handle_confirm_delete_key(app, key),
+                        Screen::Error => handle_error_key(app, key),
                     }
                 }
             }
@@ -152,6 +153,10 @@ fn handle_confirm_delete_key(app: &mut App, key: event::KeyEvent) {
         }
         _ => {}
     }
+}
+
+fn handle_error_key(app: &mut App, _key: event::KeyEvent) {
+    app.screen = Screen::Playlist;
 }
 
 fn handle_add_song_key(app: &mut App, key: event::KeyEvent) {

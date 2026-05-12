@@ -5,11 +5,13 @@ use rodio::stream::DeviceSinkBuilder;
 use rodio::Decoder;
 use std::sync::mpsc;
 use std::sync::mpsc::{Receiver, Sender};
+use std::sync::{Arc, Mutex};
 use std::thread;
 use std::time::Duration;
 
 pub enum PlayerCommand {
     Play(Song),
+    Stop,
     PauseResume,
     SeekTo(f64),
 }
@@ -70,6 +72,7 @@ fn player_main(cmd_rx: Receiver<PlayerCommand>, event_tx: Sender<PlayerEvent>) {
     };
 
     let mut is_playing = false;
+    let mut download_error: Option<Arc<Mutex<Option<String>>>> = None;
 
     loop {
         if let Ok(cmd) = cmd_rx.recv_timeout(Duration::from_millis(500)) {
@@ -83,7 +86,7 @@ fn player_main(cmd_rx: Receiver<PlayerCommand>, event_tx: Sender<PlayerEvent>) {
 
                     match bilibili::create_audio_stream(&song.url) {
                         Ok(stream) => {
-                            let AudioStream { handle, duration_secs, join_handle } = stream;
+                            let AudioStream { handle, duration_secs, join_handle, download_error: dl_err } = stream;
 
                             match Decoder::new(handle) {
                                 Ok(source) => {
@@ -100,20 +103,28 @@ fn player_main(cmd_rx: Receiver<PlayerCommand>, event_tx: Sender<PlayerEvent>) {
                                             let _ = p.try_seek(pos);
                                         }
 
-                                        event_tx
-                                        .send(PlayerEvent::Started(
-                                            alias,
-                                            duration_secs,
-                                        ))
-                                        .ok();
+                                        if let Some(err) = dl_err.lock().unwrap().take() {
+                                            p.stop();
+                                            is_playing = false;
+                                            event_tx
+                                                .send(PlayerEvent::Error(err))
+                                                .ok();
+                                        } else {
+                                            download_error = Some(dl_err);
+                                            event_tx
+                                            .send(PlayerEvent::Started(
+                                                alias,
+                                                duration_secs,
+                                            ))
+                                            .ok();
+                                        }
                                     }
                                 }
                                 Err(e) => {
+                                    let err_msg = dl_err.lock().unwrap().take()
+                                        .unwrap_or_else(|| format!("Audio decode error: {}", e));
                                     event_tx
-                                        .send(PlayerEvent::Error(format!(
-                                            "Audio decode error: {}",
-                                            e
-                                        )))
+                                        .send(PlayerEvent::Error(err_msg))
                                         .ok();
                                 }
                             }
@@ -129,6 +140,13 @@ fn player_main(cmd_rx: Receiver<PlayerCommand>, event_tx: Sender<PlayerEvent>) {
                                 .ok();
                         }
                     }
+                }
+                PlayerCommand::Stop => {
+                    if let Some(ref p) = player {
+                        p.stop();
+                    }
+                    is_playing = false;
+                    download_error = None;
                 }
                 PlayerCommand::PauseResume => {
                     if let Some(ref p) = player {
@@ -147,6 +165,18 @@ fn player_main(cmd_rx: Receiver<PlayerCommand>, event_tx: Sender<PlayerEvent>) {
                         let _ = p.try_seek(pos);
                     }
                 }
+            }
+        }
+
+        if let Some(ref dl_err) = download_error {
+            let err = dl_err.lock().unwrap().take();
+            if let Some(msg) = err {
+                download_error = None;
+                if let Some(ref p) = player {
+                    p.stop();
+                }
+                is_playing = false;
+                event_tx.send(PlayerEvent::Error(msg)).ok();
             }
         }
 

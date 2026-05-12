@@ -14,6 +14,10 @@ pub fn draw(frame: &mut Frame, app: &App) {
             draw_playlist(frame, app);
             draw_confirm_delete(frame, app);
         }
+        Screen::Error => {
+            draw_playlist(frame, app);
+            draw_error_dialog(frame, app);
+        }
     }
 }
 
@@ -344,6 +348,48 @@ fn draw_confirm_delete(frame: &mut Frame, app: &App) {
                 .borders(Borders::ALL)
                 .style(Style::default().fg(Color::Yellow))
                 .title(" Confirm "),
+        );
+
+    frame.render_widget(dialog, horiz[1]);
+}
+
+fn draw_error_dialog(frame: &mut Frame, app: &App) {
+    let area = frame.area();
+
+    let vert = Layout::vertical([
+        Constraint::Min(0),
+        Constraint::Length(8),
+        Constraint::Min(0),
+    ])
+    .split(area);
+
+    let horiz = Layout::horizontal([
+        Constraint::Min(0),
+        Constraint::Length(54),
+        Constraint::Min(0),
+    ])
+    .split(vert[1]);
+
+    frame.render_widget(Clear, horiz[1]);
+
+    let text = vec![
+        Line::from(String::new()),
+        Line::from(app.error_message.as_str()),
+        Line::from(String::new()),
+        Line::from(vec![
+            Span::styled("[Enter]", Style::default().fg(Color::Green)),
+            Span::raw(" OK"),
+        ]),
+    ];
+
+    let dialog = Paragraph::new(text)
+        .alignment(ratatui::layout::Alignment::Center)
+        .wrap(ratatui::widgets::Wrap { trim: true })
+        .block(
+            Block::default()
+                .borders(Borders::ALL)
+                .style(Style::default().fg(Color::Red))
+                .title(" Error "),
         );
 
     frame.render_widget(dialog, horiz[1]);

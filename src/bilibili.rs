@@ -82,6 +82,7 @@ pub struct AudioStream {
     pub handle: StreamHandle,
     pub duration_secs: f64,
     pub join_handle: thread::JoinHandle<()>,
+    pub download_error: Arc<Mutex<Option<String>>>,
 }
 
 pub fn get_duration(url: &str) -> Result<f64> {
@@ -120,6 +121,12 @@ pub fn create_audio_stream(url: &str) -> Result<AudioStream> {
         cvar: cvar.clone(),
     };
 
+    let download_error: Arc<Mutex<Option<String>>> = Arc::new(Mutex::new(None));
+    let dl_err = download_error.clone();
+
+    let fail_state = state.clone();
+    let fail_cvar = cvar.clone();
+
     let url = url.to_string();
 
     let url_clone = url.clone();
@@ -128,7 +135,10 @@ pub fn create_audio_stream(url: &str) -> Result<AudioStream> {
         .spawn(move || {
             let result = download_to_buffer(&url_clone, writer);
             if let Err(e) = result {
-                eprintln!("Audio download error: {}", e);
+                *dl_err.lock().unwrap() = Some(format!("Audio download error: {}", e));
+                let mut s = fail_state.lock().unwrap();
+                s.finished = true;
+                fail_cvar.notify_all();
             }
         })
         .context("Failed to spawn download thread")?;
@@ -139,6 +149,7 @@ pub fn create_audio_stream(url: &str) -> Result<AudioStream> {
         handle,
         duration_secs,
         join_handle,
+        download_error,
     })
 }
 

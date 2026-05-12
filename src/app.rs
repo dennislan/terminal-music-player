@@ -9,6 +9,7 @@ pub enum Screen {
     AddSong,
     EditAlias,
     ConfirmDelete,
+    Error,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -42,6 +43,7 @@ pub struct App {
     pub play_mode: PlayMode,
     pub status_restore: Option<(String, Instant)>,
     pub delete_target: usize,
+    pub error_message: String,
 }
 
 impl App {
@@ -73,6 +75,7 @@ impl App {
             play_mode: PlayMode::Sequential,
             status_restore: None,
             delete_target: 0,
+            error_message: String::new(),
         })
     }
 
@@ -147,7 +150,19 @@ impl App {
                 }
                 PlayerEvent::Error(msg) => {
                     self.is_buffering = false;
-                    self.status_message = Some(format!("Error: {}", msg));
+                    if msg.starts_with("Stream error:") || msg.starts_with("Audio download error:") {
+                        self.screen = Screen::Error;
+                        self.error_message =
+                            "Cannot play. Please confirm if the URL is a Bilibili music page."
+                                .to_string();
+                        self.status_message = None;
+                        self.current_song = None;
+                        self.is_paused = false;
+                        self.current_position = 0.0;
+                        self.total_duration = 0.0;
+                    } else {
+                        self.status_message = Some(format!("Error: {}", msg));
+                    }
                 }
             }
         }
@@ -232,14 +247,26 @@ impl App {
         if self.selected_index >= self.playlist.songs.len() {
             return;
         }
+
+        if let Some(ref alias) = self.current_song {
+            if let Some(song) = self.playlist.songs.get(self.selected_index) {
+                if song.alias == *alias {
+                    self.player.send(PlayerCommand::Stop);
+                    self.current_song = None;
+                    self.is_paused = false;
+                    self.is_buffering = false;
+                    self.current_position = 0.0;
+                    self.total_duration = 0.0;
+                }
+            }
+        }
+
         self.playlist.songs.remove(self.selected_index);
         if self.selected_index > 0 && self.selected_index >= self.playlist.songs.len() {
             self.selected_index = self.playlist.songs.len().saturating_sub(1);
         }
         if let Err(e) = self.playlist.save() {
             self.status_message = Some(format!("Save error: {}", e));
-        } else {
-            self.status_message = Some("Song deleted".to_string());
         }
     }
 
