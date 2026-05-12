@@ -2,7 +2,7 @@ use crate::app::{App, InputField, PlayMode, Screen};
 use ratatui::layout::{Constraint, Layout};
 use ratatui::style::{Color, Modifier, Style};
 use ratatui::text::{Line, Span};
-use ratatui::widgets::{Block, Borders, Clear, Gauge, List, ListItem, Paragraph, Wrap};
+use ratatui::widgets::{Block, Borders, Clear, Gauge, List, ListItem, ListState, Paragraph, Wrap};
 use ratatui::Frame;
 
 pub fn draw(frame: &mut Frame, app: &App) {
@@ -82,12 +82,22 @@ fn draw_playlist(frame: &mut Frame, app: &App) {
         })
         .collect();
 
+    let content_height = (chunks[0].height.saturating_sub(2)).max(1) as usize;
+    let scroll_offset = if app.selected_index >= content_height {
+        app.selected_index - content_height + 1
+    } else {
+        0
+    };
+
     let list = List::new(items).block(
         Block::default()
             .borders(Borders::ALL)
             .title(" Playlist "),
     );
-    frame.render_widget(list, chunks[0]);
+    let mut list_state = ListState::default()
+        .with_offset(scroll_offset)
+        .with_selected(Some(app.selected_index));
+    frame.render_stateful_widget(list, chunks[0], &mut list_state);
 
     let has_progress = app.current_song.is_some()
         && (app.total_duration > 0.0 || app.is_buffering);
