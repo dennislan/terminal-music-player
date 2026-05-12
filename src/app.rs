@@ -130,14 +130,19 @@ impl App {
     }
 
     pub fn reset_position(&mut self) {
-        if let Some(ref alias) = self.current_song.clone() {
+        let current = self.current_song.clone();
+        if let Some(ref alias) = current {
+            if let Some(idx) = self.playlist.songs.iter().position(|s| &s.alias == alias) {
+                self.selected_index = idx;
+            }
             if let Some(song) = self.playlist.songs.iter_mut().find(|s| &s.alias == alias) {
                 song.last_position = 0.0;
             }
-            self.player.send(PlayerCommand::SeekTo(0.0));
-            self.current_position = 0.0;
             self.save_playlist();
-            self.status_message = Some("Position reset".to_string());
+            self.current_position = 0.0;
+            self.is_paused = false;
+            self.play_selected();
+            self.status_message = Some("Restarting from beginning".to_string());
         }
     }
 
