@@ -1,9 +1,14 @@
 use crate::bilibili;
-use crate::bilibili::AudioStream;
 use crate::playlist::Song;
 use rodio::stream::DeviceSinkBuilder;
 use rodio::Decoder;
+use std::io::{Read, Seek};
 use std::sync::mpsc;
+
+/// Combined trait for Read + Seek + Send + Sync so it can be used as a trait object.
+/// rodio::Decoder requires R: Read + Seek + Send + Sync + 'static.
+pub trait ReadSeek: Read + Seek + Send + Sync {}
+impl<T: Read + Seek + Send + Sync> ReadSeek for T {}
 use std::sync::mpsc::{Receiver, Sender};
 use std::sync::{Arc, Mutex};
 use std::thread;
@@ -27,6 +32,34 @@ pub enum PlayerEvent {
     Error(String),
 }
 
+/// Abstracts how audio is fetched for a URL.
+/// Real adapter: yt-dlp. Test adapter: in-memory buffer.
+pub trait AudioFetcher: Send {
+    fn fetch(&self, url: &str) -> anyhow::Result<FetchedStream>;
+}
+
+/// Result of fetching audio: a readable stream + metadata.
+pub struct FetchedStream {
+    pub reader: Box<dyn ReadSeek + Send>,
+    pub duration_secs: f64,
+    /// When Some, the player thread polls this for async download errors.
+    pub download_error: Option<Arc<Mutex<Option<String>>>>,
+}
+
+/// Default fetcher that uses yt-dlp via Bilibili.
+pub struct YtDlpFetcher;
+
+impl AudioFetcher for YtDlpFetcher {
+    fn fetch(&self, url: &str) -> anyhow::Result<FetchedStream> {
+        let stream = bilibili::create_audio_stream(url)?;
+        Ok(FetchedStream {
+            reader: Box::new(stream.handle),
+            duration_secs: stream.duration_secs,
+            download_error: Some(stream.download_error),
+        })
+    }
+}
+
 pub struct Player {
     cmd_tx: Sender<PlayerCommand>,
     event_rx: Receiver<PlayerEvent>,
@@ -34,11 +67,15 @@ pub struct Player {
 
 impl Player {
     pub fn new() -> Self {
+        Self::with_fetcher(Box::new(YtDlpFetcher))
+    }
+
+    pub fn with_fetcher(fetcher: Box<dyn AudioFetcher>) -> Self {
         let (cmd_tx, cmd_rx) = mpsc::channel();
         let (event_tx, event_rx) = mpsc::channel();
 
         thread::spawn(move || {
-            player_main(cmd_rx, event_tx);
+            player_main(cmd_rx, event_tx, fetcher);
         });
 
         Player { cmd_tx, event_rx }
@@ -53,7 +90,11 @@ impl Player {
     }
 }
 
-fn player_main(cmd_rx: Receiver<PlayerCommand>, event_tx: Sender<PlayerEvent>) {
+fn player_main(
+    cmd_rx: Receiver<PlayerCommand>,
+    event_tx: Sender<PlayerEvent>,
+    fetcher: Box<dyn AudioFetcher>,
+) {
     let (_sink, player) = match DeviceSinkBuilder::open_default_sink() {
         Ok(s) => {
             let mixer = s.mixer();
@@ -84,11 +125,11 @@ fn player_main(cmd_rx: Receiver<PlayerCommand>, event_tx: Sender<PlayerEvent>) {
                         .send(PlayerEvent::Buffering(alias.clone()))
                         .ok();
 
-                    match bilibili::create_audio_stream(&song.url) {
+                    match fetcher.fetch(&song.url) {
                         Ok(stream) => {
-                            let AudioStream { handle, duration_secs, join_handle, download_error: dl_err } = stream;
+                            let FetchedStream { reader, duration_secs, download_error: dl_err } = stream;
 
-                            match Decoder::new(handle) {
+                            match Decoder::new(reader) {
                                 Ok(source) => {
                                     if let Some(ref p) = player {
                                         p.clear();
@@ -103,33 +144,42 @@ fn player_main(cmd_rx: Receiver<PlayerCommand>, event_tx: Sender<PlayerEvent>) {
                                             let _ = p.try_seek(pos);
                                         }
 
-                                        if let Some(err) = dl_err.lock().unwrap().take() {
-                                            p.stop();
-                                            is_playing = false;
-                                            event_tx
-                                                .send(PlayerEvent::Error(err))
+                                        if let Some(ref err_cell) = dl_err {
+                                            if let Some(err) = err_cell.lock().unwrap().take() {
+                                                p.stop();
+                                                is_playing = false;
+                                                event_tx
+                                                    .send(PlayerEvent::Error(err))
+                                                    .ok();
+                                            } else {
+                                                download_error = dl_err;
+                                                event_tx
+                                                .send(PlayerEvent::Started(
+                                                    alias,
+                                                    duration_secs,
+                                                ))
                                                 .ok();
+                                            }
                                         } else {
-                                            download_error = Some(dl_err);
+                                            download_error = None;
                                             event_tx
-                                            .send(PlayerEvent::Started(
-                                                alias,
-                                                duration_secs,
-                                            ))
-                                            .ok();
+                                                .send(PlayerEvent::Started(
+                                                    alias,
+                                                    duration_secs,
+                                                ))
+                                                .ok();
                                         }
                                     }
                                 }
                                 Err(e) => {
-                                    let err_msg = dl_err.lock().unwrap().take()
+                                    let err_msg = dl_err.as_ref()
+                                        .and_then(|d| d.lock().unwrap().take())
                                         .unwrap_or_else(|| format!("Audio decode error: {}", e));
                                     event_tx
                                         .send(PlayerEvent::Error(err_msg))
                                         .ok();
                                 }
                             }
-
-                            drop(join_handle);
                         }
                         Err(e) => {
                             event_tx

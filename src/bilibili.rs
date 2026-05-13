@@ -81,7 +81,6 @@ impl StreamWriter {
 pub struct AudioStream {
     pub handle: StreamHandle,
     pub duration_secs: f64,
-    pub join_handle: thread::JoinHandle<()>,
     pub download_error: Arc<Mutex<Option<String>>>,
 }
 
@@ -130,7 +129,7 @@ pub fn create_audio_stream(url: &str) -> Result<AudioStream> {
     let url = url.to_string();
 
     let url_clone = url.clone();
-    let join_handle = thread::Builder::new()
+    let _join_handle = thread::Builder::new()
         .name("audio-download".into())
         .spawn(move || {
             let result = download_to_buffer(&url_clone, writer);
@@ -148,7 +147,6 @@ pub fn create_audio_stream(url: &str) -> Result<AudioStream> {
     Ok(AudioStream {
         handle,
         duration_secs,
-        join_handle,
         download_error,
     })
 }

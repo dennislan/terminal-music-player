@@ -1,7 +1,6 @@
 pub use crate::playlist::PlayMode;
-use crate::playlist::{Playlist, Song};
+use crate::playlist::{next_song_index, Playlist, Song};
 use crate::player::{Player, PlayerCommand, PlayerEvent};
-use rand::RngExt;
 use std::time::Instant;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -92,86 +91,87 @@ impl App {
     pub fn poll_events(&mut self) {
         while let Some(event) = self.player.try_recv() {
             match event {
-                PlayerEvent::Buffering(alias) => {
-                    self.is_buffering = true;
-                    self.current_song = Some(alias.clone());
-                    self.status_message = Some(format!("Downloading: {}", alias));
-                }
-                PlayerEvent::Started(alias, duration) => {
-                    self.is_buffering = false;
-                    self.current_song = Some(alias.clone());
-                    self.is_paused = false;
-                    self.total_duration = duration;
-                    self.status_message = Some(format!("Now playing: {}", alias));
-                }
-                PlayerEvent::Position(pos) => {
-                    self.current_position = pos.as_secs_f64();
-                }
-                PlayerEvent::Paused => {
-                    self.is_paused = true;
-                    self.save_current_position();
-                    self.status_message = Some("Paused".to_string());
-                }
-                PlayerEvent::Resumed => {
-                    self.is_paused = false;
-                    self.status_message = Some("Resumed".to_string());
-                }
-                PlayerEvent::Finished => {
-                    // Reset last_position to 0 so replay (RepeatOne) doesn't seek to end
-                    if let Some(ref alias) = self.current_song {
-                        if let Some(song) = self.playlist.songs.iter_mut().find(|s| s.alias == *alias) {
-                            song.last_position = 0.0;
-                        }
-                    }
-                    self.save_playlist();
-                    self.current_song = None;
-                    self.is_paused = false;
-                    self.is_buffering = false;
-                    self.current_position = 0.0;
-
-                    if self.playlist.songs.is_empty() {
-                        self.status_message = Some("No songs. Press [a] to add a Bilibili URL.".to_string());
-                        return;
-                    }
-
-                    let next = match self.play_mode {
-                        PlayMode::RepeatOne => self.selected_index,
-                        PlayMode::Sequential => {
-                            (self.selected_index + 1) % self.playlist.songs.len()
-                        }
-                        PlayMode::Shuffle => {
-                            let mut rng = rand::rng();
-                            let mut idx = rng.random_range(0..self.playlist.songs.len());
-                            if self.playlist.songs.len() > 1 && idx == self.selected_index {
-                                idx = (idx + 1) % self.playlist.songs.len();
-                            }
-                            idx
-                        }
-                    };
-                    self.selected_index = next;
-                    self.play_selected();
-                    self.status_message = Some(format!(
-                        "Auto-playing next: {}",
-                        self.playlist.songs[next].alias
-                    ));
-                }
-                PlayerEvent::Error(msg) => {
-                    self.is_buffering = false;
-                    if msg.starts_with("Stream error:") || msg.starts_with("Audio download error:") {
-                        self.screen = Screen::Error;
-                        self.error_message =
-                            "Cannot play. Please confirm if the URL is a Bilibili music page."
-                                .to_string();
-                        self.status_message = None;
-                        self.current_song = None;
-                        self.is_paused = false;
-                        self.current_position = 0.0;
-                        self.total_duration = 0.0;
-                    } else {
-                        self.status_message = Some(format!("Error: {}", msg));
-                    }
-                }
+                PlayerEvent::Buffering(alias) => self.on_buffering(alias),
+                PlayerEvent::Started(alias, duration) => self.on_started(alias, duration),
+                PlayerEvent::Position(pos) => self.on_position(pos),
+                PlayerEvent::Paused => self.on_paused(),
+                PlayerEvent::Resumed => self.on_resumed(),
+                PlayerEvent::Finished => self.on_finished(),
+                PlayerEvent::Error(msg) => self.on_player_error(msg),
             }
+        }
+    }
+
+    fn on_buffering(&mut self, alias: String) {
+        self.is_buffering = true;
+        self.current_song = Some(alias.clone());
+        self.status_message = Some(format!("Downloading: {}", alias));
+    }
+
+    fn on_started(&mut self, alias: String, duration: f64) {
+        self.is_buffering = false;
+        self.current_song = Some(alias.clone());
+        self.is_paused = false;
+        self.total_duration = duration;
+        self.status_message = Some(format!("Now playing: {}", alias));
+    }
+
+    fn on_position(&mut self, pos: std::time::Duration) {
+        self.current_position = pos.as_secs_f64();
+    }
+
+    fn on_paused(&mut self) {
+        self.is_paused = true;
+        self.save_current_position();
+        self.status_message = Some("Paused".to_string());
+    }
+
+    fn on_resumed(&mut self) {
+        self.is_paused = false;
+        self.status_message = Some("Resumed".to_string());
+    }
+
+    fn on_finished(&mut self) {
+        // Reset last_position to 0 so replay (RepeatOne) doesn't seek to end
+        if let Some(ref alias) = self.current_song {
+            if let Some(song) = self.playlist.songs.iter_mut().find(|s| s.alias == *alias) {
+                song.last_position = 0.0;
+            }
+        }
+        self.save_playlist();
+        self.current_song = None;
+        self.is_paused = false;
+        self.is_buffering = false;
+        self.current_position = 0.0;
+
+        if self.playlist.songs.is_empty() {
+            self.status_message = Some("No songs. Press [a] to add a Bilibili URL.".to_string());
+            return;
+        }
+
+        let next = next_song_index(self.play_mode, self.selected_index, self.playlist.songs.len());
+        self.selected_index = next;
+        self.play_selected();
+        self.status_message = Some(format!(
+            "Auto-playing next: {}",
+            self.playlist.songs[next].alias
+        ));
+    }
+
+    fn on_player_error(&mut self, msg: String) {
+        self.is_buffering = false;
+        if msg.starts_with("Stream error:") || msg.starts_with("Audio download error:") {
+            self.screen = Screen::Error;
+            self.error_message =
+                "Cannot play. Please confirm if the URL is a Bilibili music page."
+                    .to_string();
+            self.status_message = None;
+            self.current_song = None;
+            self.is_paused = false;
+            self.current_position = 0.0;
+            self.total_duration = 0.0;
+        } else {
+            self.status_message = Some(format!("Error: {}", msg));
         }
     }
 
@@ -219,6 +219,10 @@ impl App {
         self.save_current_position();
         self.save_playlist();
         if let Some(song) = self.playlist.songs.get(self.selected_index) {
+            self.is_buffering = true;
+            self.current_song = Some(song.alias.clone());
+            self.status_message = Some(format!("Downloading: {} ...", song.alias));
+
             self.player.send(PlayerCommand::Play(song.clone()));
         }
     }
