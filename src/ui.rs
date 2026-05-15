@@ -99,8 +99,7 @@ fn draw_playlist(frame: &mut Frame, app: &App) {
         .with_selected(Some(app.selected_index));
     frame.render_stateful_widget(list, chunks[0], &mut list_state);
 
-    let has_progress = app.current_song.is_some()
-        && (app.total_duration > 0.0 || app.is_buffering);
+    let has_progress = app.current_song.is_some();
 
     let status_chunks = Layout::horizontal([
         Constraint::Min(10),
@@ -147,28 +146,41 @@ fn draw_playlist(frame: &mut Frame, app: &App) {
         .wrap(Wrap { trim: true });
     frame.render_widget(status_bar, status_chunks[0]);
 
-    if has_progress && app.total_duration > 0.0 {
-        let ratio = (app.current_position / app.total_duration).clamp(0.0, 1.0) as f64;
-        let time_str = format!(
-            " {} / {} ",
-            format_time(app.current_position),
-            format_time(app.total_duration),
-        );
+    if has_progress && app.is_buffering {
         let gauge = Gauge::default()
             .block(Block::default().borders(Borders::ALL).title(" Progress "))
-            .gauge_style(
-                Style::default()
-                    .fg(Color::DarkGray)
-                    .add_modifier(Modifier::BOLD),
-            )
-            .ratio(ratio)
-            .label(time_str);
-        frame.render_widget(gauge, status_chunks[1]);
-    } else if app.is_buffering {
-        let gauge = Gauge::default()
-            .block(Block::default().borders(Borders::ALL).title(" Progress "))
+            .gauge_style(Style::default().fg(Color::Yellow))
             .ratio(0.0)
-            .label(" Buffering... ");
+            .label(Span::styled(
+                " Buffering... ",
+                Style::default()
+                    .fg(Color::Yellow)
+                    .add_modifier(Modifier::BOLD),
+            ));
+        frame.render_widget(gauge, status_chunks[1]);
+    } else if has_progress {
+        let (ratio, time_str) = if app.total_duration > 0.0 {
+            let r = (app.current_position / app.total_duration).clamp(0.0, 1.0);
+            let label = format!(
+                " {} / {} ",
+                format_time(app.current_position),
+                format_time(app.total_duration),
+            );
+            (r, label)
+        } else {
+            let label = format!(" {} (live) ", format_time(app.current_position));
+            (0.0, label)
+        };
+        let gauge = Gauge::default()
+            .block(Block::default().borders(Borders::ALL).title(" Progress "))
+            .gauge_style(Style::default().fg(Color::Gray))
+            .ratio(ratio)
+            .label(Span::styled(
+                time_str,
+                Style::default()
+                    .fg(Color::White)
+                    .add_modifier(Modifier::BOLD),
+            ));
         frame.render_widget(gauge, status_chunks[1]);
     } else {
         let empty = Paragraph::new(Line::raw(""))

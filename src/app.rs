@@ -112,7 +112,9 @@ impl App {
         self.is_buffering = false;
         self.current_song = Some(alias.clone());
         self.is_paused = false;
-        self.total_duration = duration;
+        if duration > 0.0 {
+            self.total_duration = duration;
+        }
         self.status_message = Some(format!("Now playing: {}", alias));
     }
 
@@ -221,6 +223,8 @@ impl App {
         if let Some(song) = self.playlist.songs.get(self.selected_index) {
             self.is_buffering = true;
             self.current_song = Some(song.alias.clone());
+            self.current_position = 0.0;
+            self.total_duration = 0.0;
             self.status_message = Some(format!("Downloading: {} ...", song.alias));
 
             self.player.send(PlayerCommand::Play(song.clone()));
