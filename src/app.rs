@@ -51,7 +51,7 @@ impl App {
             .unwrap_or(0);
 
         let status_message = if playlist.songs.is_empty() {
-            Some("Press [a] to add bilibili music page url".to_string())
+            Some("Press [a] to add a URL to play".to_string())
         } else {
             Some("Press [Enter] to play".to_string())
         };
@@ -147,7 +147,7 @@ impl App {
         self.current_position = 0.0;
 
         if self.playlist.songs.is_empty() {
-            self.status_message = Some("No songs. Press [a] to add a Bilibili URL.".to_string());
+            self.status_message = Some("No songs. Press [a] to add a URL.".to_string());
             return;
         }
 
@@ -165,7 +165,7 @@ impl App {
         if msg.starts_with("Stream error:") || msg.starts_with("Audio download error:") {
             self.screen = Screen::Error;
             self.error_message =
-                "Cannot play. Please confirm if the URL is a Bilibili music page."
+                "Cannot play. Please confirm the URL is supported by yt-dlp and has an audio stream."
                     .to_string();
             self.status_message = None;
             self.current_song = None;
@@ -242,12 +242,6 @@ impl App {
         if url.is_empty() || alias.is_empty() {
             self.status_message = Some("Both URL and alias are required".to_string());
             return;
-        }
-
-        if !url.contains("bilibili.com") && !url.contains("b23.tv") {
-            self.status_message = Some(
-                "URL does not look like a Bilibili link. Proceeding anyway...".to_string(),
-            );
         }
 
         if self.playlist.songs.iter().any(|s| s.alias == alias) {

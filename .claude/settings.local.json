@@ -1,0 +1,29 @@
+{
+  "permissions": {
+    "allow": [
+      "Bash(cargo check *)",
+      "Bash(cargo test *)",
+      "Bash(cargo build *)",
+      "Bash(awk '/^fn draw_playlist/,/^fn /' src/ui.rs)",
+      "Read(//Users/dennis/.cargo/registry/src/**)",
+      "Read(//Users/dennis/.cargo/**)",
+      "Read(//Users/dennis/.qclaw-hermes/**)",
+      "Bash(find *)",
+      "Bash(git restore *)",
+      "Bash(git commit *)",
+      "Bash(git push *)",
+      "Bash(yt-dlp --version)",
+      "Bash(yt-dlp -f \"bestaudio[protocol!=m3u8][protocol!=m3u8_native][protocol!=dash]/best[protocol!=m3u8][protocol!=m3u8_native][protocol!=dash]/bestaudio/best\" -o - --no-playlist \"https://www.ted.com/talks/sal_khan_let_s_teach_for_mastery_not_test_scores\")",
+      "mcp__sequential-thinking__sequentialthinking",
+      "Bash(cargo metadata *)",
+      "Bash(python3 -c \"import json,sys; d=json.load\\(sys.stdin\\); [print\\(p['name'], p.get\\('features',{}\\)\\) for p in d['packages'] if p['name']=='rodio']\")",
+      "Bash(python3 -c ' *)",
+      "Bash(yt-dlp -f \"bestaudio[ext=m4a]/bestaudio[ext=mp3]/bestaudio[ext=opus]/bestaudio[ext=ogg]/bestaudio[ext=webm]/bestaudio\" --print filename -o \"%\\(ext\\)s\" --no-playlist \"https://www.bilibili.com/video/BV1GJ411x7h7\")",
+      "Bash(yt-dlp *)",
+      "Bash(xxd)",
+      "Bash(echo \"exit: $?\")",
+      "Read(//tmp/**)",
+      "Bash(ffprobe -v quiet -select_streams v:0 -show_entries stream=codec_name -of default=noprint_wrappers=1 /tmp/test_vqq2.mp4)"
+    ]
+  }
+}

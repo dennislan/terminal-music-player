@@ -1,4 +1,4 @@
-use crate::bilibili;
+use crate::stream;
 use crate::playlist::Song;
 use rodio::stream::DeviceSinkBuilder;
 use rodio::Decoder;
@@ -51,7 +51,7 @@ pub struct YtDlpFetcher;
 
 impl AudioFetcher for YtDlpFetcher {
     fn fetch(&self, url: &str) -> anyhow::Result<FetchedStream> {
-        let stream = bilibili::create_audio_stream(url)?;
+        let stream = stream::create_audio_stream(url)?;
         Ok(FetchedStream {
             reader: Box::new(stream.handle),
             duration_secs: stream.duration_secs,

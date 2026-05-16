@@ -1,24 +1,44 @@
-# Music Player TUI
+# ♪ Music Player TUI
 
-Terminal-based Bilibili music player built with Rust, ratatui, and rodio. Streams audio directly from Bilibili — no local downloads, no files on disk.
+[![Rust](https://img.shields.io/badge/rust-1.85+-de5842?logo=rust)](https://www.rust-lang.org)
+[![Crate](https://img.shields.io/badge/version-0.1.1-blue)](https://crates.io/crates/terminal-music-player)
+[![License](https://img.shields.io/badge/license-MIT-green)](LICENSE)
+
+**A terminal-based music player powered by yt-dlp** — Rust, [ratatui](https://github.com/ratatui-org/ratatui), [rodio](https://github.com/RustAudio/rodio). Streams audio from any site supported by yt-dlp into an in-memory buffer. No local files, no disk writes.
 
 ## Features
 
-- **Streaming playback** — yt-dlp pipes audio directly into an in-memory buffer; rodio decodes progressively. No temp files.
-- **Bilibili support** — paste any Bilibili video URL, assign a friendly alias, and play the audio track.
-- **Playlist management** — add, delete, rename songs. Persisted to `{config_dir}/music-player/playlist.json` (`~/Library/Application Support` on macOS, `~/.config` on Linux, `%APPDATA%` on Windows).
-- **Playback modes** — Sequential (↺), Repeat One (↺1), Shuffle (⇄). Cycle with `m`.
-- **Position memory** — resumes from where you left off. Press `r` to restart from 00:00.
-- **Seek** — ←/→ to jump ±10 seconds.
-- **Error dialog** — invalid URLs trigger a clear error overlay.
+- **In-memory streaming** — yt-dlp pipes audio straight to a `Vec<u8>` buffer; rodio decodes and plays progressively. Playback starts before the download finishes.
+- **Site-agnostic** — works with any URL yt-dlp supports (YouTube, Bilibili, SoundCloud, NicoNico, and hundreds more).
+- **Playlist management** — add, delete, rename songs. Persisted as JSON in the platform-standard config directory.
+- **Playback modes** — Sequential ↺, Repeat One ↺₁, Shuffle ⇄. Cycle with `m`.
+- **Position memory** — resumes from where you left off. Press `r` to restart.
+- **Seek** — ← / → to jump ±10 seconds.
+- **Real-time progress** — current / total time displayed with a progress bar.
+- **Error dialog** — invalid URLs or download failures show a clear error overlay.
 - **Zero comments** across all source files.
 
-## Dependencies
+## Prerequisites
 
-- Rust ≥ 1.85 (edition 2024)
-- [yt-dlp](https://github.com/yt-dlp/yt-dlp) — audio download backend (`brew install yt-dlp`)
+| Tool | Version | Purpose |
+|---|---|---|
+| [Rust](https://www.rust-lang.org) | ≥ 1.85 (edition 2024) | Build & run |
+| [yt-dlp](https://github.com/yt-dlp/yt-dlp) | latest | Audio download from any supported site |
 
-## Usage
+```bash
+# macOS
+brew install yt-dlp
+
+# Linux (Debian/Ubuntu)
+sudo apt install yt-dlp
+
+# Windows (scoop)
+scoop install yt-dlp
+```
+
+> **Note**: `ffmpeg` is **not** required. yt-dlp downloads AAC/m4a natively via `-f bestaudio` and pipes it to stdout without remuxing.
+
+## Quick Start
 
 ```bash
 cargo run
@@ -26,7 +46,7 @@ cargo run
 
 Opens the TUI in an alternate screen. Press `q` to quit.
 
-### Keyboard shortcuts
+### Keyboard Shortcuts
 
 | Key | Action |
 |---|---|
@@ -36,28 +56,66 @@ Opens the TUI in an alternate screen. Press `q` to quit.
 | `←` / `→` | Seek -10s / +10s |
 | `r` | Reset current song to 00:00 |
 | `m` | Cycle playback mode (Sequential → Repeat One → Shuffle) |
-| `a` | Add a Bilibili URL |
+| `a` | Add a URL |
 | `e` | Edit selected song's alias |
-| `d` | Delete selected song (confirmation prompt) |
+| `d` | Delete selected song (with confirmation prompt) |
 | `q` | Quit |
 
 ## Architecture
 
 ```
-main.rs         Entry point, terminal setup, event loop, key dispatch
-app.rs          App state, screen management, playlist operations
-ui.rs           ratatui rendering — Playlist, AddSong, EditAlias, dialogs
-bilibili.rs     yt-dlp subprocess, streaming buffer (Arc+Mutex+Condvar)
-player.rs       Background thread, mpsc channels, rodio playback
-playlist.rs     Song/Playlist structs, JSON persistence
+src/
+├── main.rs        Entry point, terminal setup, event loop, key dispatch
+├── app.rs         Application state (App), screen management (Screen enum)
+├── ui.rs          ratatui rendering — Playlist, AddSong, EditAlias, dialogs
+├── stream.rs      yt-dlp subprocess, streaming buffer (Arc<Mutex<Vec<u8>>> + Condvar)
+├── player.rs      Background thread, mpsc channels, rodio playback
+└── playlist.rs    Song & Playlist structs, JSON persistence
 ```
 
-The player runs in a dedicated background thread. Communication uses mpsc channels:
+The **player** runs in a dedicated background thread. The UI communicates with it via mpsc channels:
 
-- **Commands** (UI → player): `Play`, `Stop`, `PauseResume`, `SeekTo`
-- **Events** (player → UI): `Buffering`, `Started`, `Position`, `Paused`, `Resumed`, `Finished`, `Error`
+```
+┌──────────┐  Commands (mpsc)  ┌────────────┐
+│   TUI    │ ────────────────▶ │  Player    │
+│  Event   │ ◀──────────────── │ (thread)   │
+│  Loop    │   Events (mpsc)   │            │
+└──────────┘                   └─────┬──────┘
+                                     │
+                              ┌──────▼──────┐
+                              │   rodio     │
+                              │  (audio)    │
+                              └─────────────┘
+```
 
-Audio flows from yt-dlp's stdout into a shared `Vec<u8>` buffer. The download thread signals a Condvar when new data arrives. rodio's decoder reads from this buffer progressively, so playback starts before the full download completes.
+**Commands** (UI → player): `Play`, `Stop`, `PauseResume`, `SeekTo`
+**Events** (player → UI): `Buffering`, `Started`, `Position`, `Paused`, `Resumed`, `Finished`, `Error`
+
+### Audio Flow
+
+```
+yt-dlp stdout ──▶ StreamHandle (Arc<Mutex<Vec<u8>>> + Condvar) ──▶ rodio::Decoder ──▶ DeviceSink
+```
+
+yt-dlp downloads audio as AAC/m4a and writes it to stdout. The `StreamHandle` accumulates bytes in a shared `Vec<u8>`. A `Condvar` signals the decoder whenever new data arrives. rodio reads progressively — playback begins long before the full download completes.
+
+## Playlist Storage
+
+Playlists are saved as JSON in your platform's config directory:
+
+| Platform | Path |
+|---|---|
+| macOS | `~/Library/Application Support/music-player/playlist.json` |
+| Linux | `~/.config/music-player/playlist.json` |
+| Windows | `%APPDATA%\music-player\playlist.json` |
+
+## Development
+
+```bash
+cargo build          # debug build
+cargo check          # type-check only (fastest)
+cargo run            # run the TUI
+```
 
 ## License
 

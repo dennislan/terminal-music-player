@@ -15,7 +15,7 @@ Binary crate only — no `lib.rs`, no workspace, no `build.rs`. Rust edition 202
 
 ## External dependency
 
-`yt-dlp` must be on `$PATH` at runtime. It downloads audio from Bilibili URLs via `-f bestaudio -o -` piped to stdout. No ffmpeg required — yt-dlp handles AAC/m4a natively.
+`yt-dlp` must be on `$PATH` at runtime. It downloads audio from supported URLs via `-f bestaudio -o -` piped to stdout. No ffmpeg required — yt-dlp handles AAC/m4a natively.
 
 ## Module structure
 
@@ -25,7 +25,7 @@ Binary crate only — no `lib.rs`, no workspace, no `build.rs`. Rust edition 202
 | `app.rs` | `App` state struct, `Screen` enum, all playlist/playback operations, event processing |
 | `ui.rs` | ratatui rendering — Playlist list, AddSong/EditAlias forms, ConfirmDelete/Error dialogs, progress gauge, status bar |
 | `player.rs` | Background thread, mpsc channels, rodio playback via `Player` struct. `AudioFetcher` trait for swappable audio backends |
-| `bilibili.rs` | `create_audio_stream()` — spawns yt-dlp download thread, produces `StreamHandle` (Arc+Mutex+Condvar backed `Read+Seek`) |
+| `stream.rs` | `create_audio_stream()` — spawns yt-dlp download thread, produces `StreamHandle` (Arc+Mutex+Condvar backed `Read+Seek`) |
 | `playlist.rs` | `Song`/`Playlist` structs, JSON persistence, `next_song_index()` utility |
 
 ## Architecture

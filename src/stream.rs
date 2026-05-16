@@ -4,19 +4,6 @@ use std::process::{Command, Stdio};
 use std::sync::{Arc, Condvar, Mutex};
 use std::thread;
 
-#[allow(dead_code)]
-pub fn extract_video_id(url: &str) -> Option<&str> {
-    let url = url.trim();
-    if let Some(start) = url.find("/video/") {
-        let after = &url[start + 7..];
-        let end = after.find(&['/', '?', '#'][..]).unwrap_or(after.len());
-        let id = &after[..end];
-        if !id.is_empty() {
-            return Some(id);
-        }
-    }
-    None
-}
 
 struct AudioState {
     data: Vec<u8>,
@@ -47,11 +34,28 @@ impl Read for StreamHandle {
 }
 
 impl Seek for StreamHandle {
-    fn seek(&mut self, _pos: SeekFrom) -> std::io::Result<u64> {
-        Err(std::io::Error::new(
-            std::io::ErrorKind::Unsupported,
-            "streaming buffer does not support seeking",
-        ))
+    fn seek(&mut self, pos: SeekFrom) -> std::io::Result<u64> {
+        let mut state = self.state.lock().unwrap();
+
+        let target = match pos {
+            SeekFrom::Start(offset) => offset as i64,
+            SeekFrom::Current(delta) => self.pos as i64 + delta,
+            SeekFrom::End(offset) => {
+                while !state.finished {
+                    state = self.cvar.wait(state).unwrap();
+                }
+                state.data.len() as i64 + offset
+            }
+        };
+
+        let target = target.max(0) as usize;
+
+        while target > state.data.len() && !state.finished {
+            state = self.cvar.wait(state).unwrap();
+        }
+
+        self.pos = target.min(state.data.len());
+        Ok(self.pos as u64)
     }
 }
 
@@ -95,8 +99,11 @@ pub fn get_duration(url: &str) -> Result<f64> {
     }
 
     let stdout = String::from_utf8_lossy(&output.stdout);
-    let duration: f64 = stdout
-        .trim()
+    let s = stdout.trim();
+    if s == "NA" || s.is_empty() {
+        return Ok(0.0);
+    }
+    let duration: f64 = s
         .parse()
         .context("Failed to parse duration from yt-dlp output")?;
     Ok(duration)
@@ -128,6 +135,8 @@ pub fn create_audio_stream(url: &str) -> Result<AudioStream> {
 
     let url = url.to_string();
 
+    let duration_secs = get_duration(&url).unwrap_or(0.0);
+
     let url_clone = url.clone();
     let _join_handle = thread::Builder::new()
         .name("audio-download".into())
@@ -142,8 +151,6 @@ pub fn create_audio_stream(url: &str) -> Result<AudioStream> {
         })
         .context("Failed to spawn download thread")?;
 
-    let duration_secs = get_duration(&url).unwrap_or(0.0);
-
     Ok(AudioStream {
         handle,
         duration_secs,
@@ -155,7 +162,7 @@ fn download_to_buffer(url: &str, writer: StreamWriter) -> Result<()> {
     let mut child = Command::new("yt-dlp")
         .args([
             "-f",
-            "bestaudio",
+            "bestaudio[ext=m4a]/bestaudio[ext=mp3]/bestaudio[ext=opus]/bestaudio[ext=ogg]/bestaudio[ext=webm]/bestaudio/best",
             "-o",
             "-",
             "--no-playlist",

@@ -1,5 +1,5 @@
 mod app;
-mod bilibili;
+mod stream;
 mod playlist;
 mod player;
 mod ui;
