@@ -4,15 +4,15 @@ use rodio::stream::DeviceSinkBuilder;
 use rodio::Decoder;
 use std::io::{Read, Seek};
 use std::sync::mpsc;
+use std::sync::mpsc::{Receiver, Sender};
+use std::sync::{Arc, Mutex};
+use std::thread;
+use std::time::Duration;
 
 /// Combined trait for Read + Seek + Send + Sync so it can be used as a trait object.
 /// rodio::Decoder requires R: Read + Seek + Send + Sync + 'static.
 pub trait ReadSeek: Read + Seek + Send + Sync {}
 impl<T: Read + Seek + Send + Sync> ReadSeek for T {}
-use std::sync::mpsc::{Receiver, Sender};
-use std::sync::{Arc, Mutex};
-use std::thread;
-use std::time::Duration;
 
 pub enum PlayerCommand {
     Play(Song),
