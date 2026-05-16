@@ -43,7 +43,6 @@ sudo apt install yt-dlp
 scoop install yt-dlp
 ```
 
-> **Note**: `ffmpeg` is **not** required. yt-dlp downloads AAC/m4a natively via `-f bestaudio` and pipes it to stdout without remuxing.
 
 ---
 
