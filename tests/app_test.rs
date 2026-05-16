@@ -1,7 +1,7 @@
-use terminal_music_player::app::{App, InputField, Screen};
-use terminal_music_player::playlist::{PlayMode, Playlist, Song};
-use terminal_music_player::player::Player;
 use std::time::Instant;
+use terminal_music_player::app::{App, InputField, Screen};
+use terminal_music_player::player::Player;
+use terminal_music_player::playlist::{PlayMode, Playlist, Song};
 
 fn create_test_app() -> App {
     let playlist = Playlist {
@@ -104,7 +104,10 @@ fn test_cycle_play_mode_status_timer() {
 fn test_check_status_timer_expired() {
     let mut app = create_test_app();
     app.status_message = Some("Temp".to_string());
-    app.status_restore = Some(("Previous".to_string(), Instant::now() - std::time::Duration::from_secs(2)));
+    app.status_restore = Some((
+        "Previous".to_string(),
+        Instant::now() - std::time::Duration::from_secs(2),
+    ));
     app.check_status_timer();
     assert_eq!(app.status_message, Some("Previous".to_string()));
     assert!(app.status_restore.is_none());
@@ -200,7 +203,12 @@ fn test_add_song_duplicate_alias() {
     app.input_url = "https://example.com/3".to_string();
     app.input_alias = "Song 1".to_string();
     app.add_song();
-    assert!(app.status_message.as_ref().unwrap().contains("already exists"));
+    assert!(
+        app.status_message
+            .as_ref()
+            .unwrap()
+            .contains("already exists")
+    );
 }
 
 #[test]

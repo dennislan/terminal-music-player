@@ -1,6 +1,6 @@
-pub use crate::playlist::PlayMode;
-use crate::playlist::{next_song_index, Playlist, Song};
 use crate::player::{Player, PlayerCommand, PlayerEvent};
+pub use crate::playlist::PlayMode;
+use crate::playlist::{Playlist, Song, next_song_index};
 use std::time::Instant;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -167,7 +167,11 @@ impl App {
             return;
         }
 
-        let next = next_song_index(self.play_mode, self.selected_index, self.playlist.songs.len());
+        let next = next_song_index(
+            self.play_mode,
+            self.selected_index,
+            self.playlist.songs.len(),
+        );
         self.selected_index = next;
         self.play_selected();
         self.status_message = Some(format!(
@@ -181,7 +185,7 @@ impl App {
         if msg.starts_with("Stream error:") || msg.starts_with("Audio download error:") {
             self.screen = Screen::Error;
             self.error_message =
-                "Cannot play. Please confirm the URL is supported by yt-dlp and has an audio stream."
+                "Cannot play. Please confirm the URL has an music stream."
                     .to_string();
             self.status_message = None;
             self.current_song = None;
@@ -194,10 +198,12 @@ impl App {
     }
 
     pub fn save_last_played(&mut self) {
-        let alias = self
-            .current_song
-            .clone()
-            .or_else(|| self.playlist.songs.get(self.selected_index).map(|s| s.alias.clone()));
+        let alias = self.current_song.clone().or_else(|| {
+            self.playlist
+                .songs
+                .get(self.selected_index)
+                .map(|s| s.alias.clone())
+        });
         self.playlist.last_played_alias = alias;
     }
 
@@ -266,7 +272,11 @@ impl App {
             return;
         }
 
-        self.playlist.songs.push(Song { url, alias, last_position: 0.0 });
+        self.playlist.songs.push(Song {
+            url,
+            alias,
+            last_position: 0.0,
+        });
 
         if let Err(e) = self.playlist.save() {
             self.status_message = Some(format!("Save error: {}", e));
@@ -378,7 +388,11 @@ impl App {
     pub fn check_status_timer(&mut self) {
         if let Some((ref prev, start)) = self.status_restore {
             if start.elapsed() >= std::time::Duration::from_secs(1) {
-                self.status_message = if prev.is_empty() { None } else { Some(prev.clone()) };
+                self.status_message = if prev.is_empty() {
+                    None
+                } else {
+                    Some(prev.clone())
+                };
                 self.status_restore = None;
             }
         }

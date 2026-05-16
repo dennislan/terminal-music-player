@@ -1,6 +1,6 @@
-use terminal_music_player::playlist::{next_song_index, PlayMode, Playlist, Song};
 use std::fs;
 use tempfile::TempDir;
+use terminal_music_player::playlist::{PlayMode, Playlist, Song, next_song_index};
 
 #[test]
 fn test_sequential_next() {

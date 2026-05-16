@@ -1,9 +1,9 @@
 use crate::app::{App, InputField, PlayMode, Screen};
+use ratatui::Frame;
 use ratatui::layout::{Constraint, Layout};
 use ratatui::style::{Color, Modifier, Style};
 use ratatui::text::{Line, Span};
 use ratatui::widgets::{Block, Borders, Clear, Gauge, List, ListItem, ListState, Paragraph, Wrap};
-use ratatui::Frame;
 
 pub fn draw(frame: &mut Frame, app: &App) {
     match app.screen {
@@ -71,11 +71,17 @@ fn draw_playlist(frame: &mut Frame, app: &App) {
             let content = Line::raw(format!("{}{:>3}. {}", prefix, num, song.alias));
 
             if is_current {
-                ListItem::new(content)
-                    .style(Style::default().fg(Color::Cyan).add_modifier(Modifier::BOLD))
+                ListItem::new(content).style(
+                    Style::default()
+                        .fg(Color::Cyan)
+                        .add_modifier(Modifier::BOLD),
+                )
             } else if is_selected {
-                ListItem::new(content)
-                    .style(Style::default().fg(Color::Green).add_modifier(Modifier::BOLD))
+                ListItem::new(content).style(
+                    Style::default()
+                        .fg(Color::Green)
+                        .add_modifier(Modifier::BOLD),
+                )
             } else {
                 ListItem::new(content)
             }
@@ -89,11 +95,7 @@ fn draw_playlist(frame: &mut Frame, app: &App) {
         0
     };
 
-    let list = List::new(items).block(
-        Block::default()
-            .borders(Borders::ALL)
-            .title(" Playlist "),
-    );
+    let list = List::new(items).block(Block::default().borders(Borders::ALL).title(" Playlist "));
     let mut list_state = ListState::default()
         .with_offset(scroll_offset)
         .with_selected(Some(app.selected_index));
@@ -124,7 +126,7 @@ fn draw_playlist(frame: &mut Frame, app: &App) {
             (Some(alias), true) => format!("Paused: {}", alias),
             (None, _) => match &app.status_message {
                 Some(msg) => msg.clone(),
-                None => "No song playing. Press [a] to add a Bilibili URL.".to_string(),
+                None => "No song playing. Press [a] to add a URL with music inside.".to_string(),
             },
         }
     };
@@ -197,7 +199,9 @@ fn draw_playlist(frame: &mut Frame, app: &App) {
     };
     let mode_block = Paragraph::new(Line::from(Span::styled(
         mode_icon,
-        Style::default().fg(Color::Cyan).add_modifier(Modifier::BOLD),
+        Style::default()
+            .fg(Color::Cyan)
+            .add_modifier(Modifier::BOLD),
     )))
     .alignment(ratatui::layout::Alignment::Center)
     .block(Block::default().borders(Borders::ALL).title(" Mode "));
@@ -214,11 +218,11 @@ fn draw_playlist(frame: &mut Frame, app: &App) {
         Span::raw(" Reset  "),
         Span::styled("[d]", Style::default().fg(Color::Green)),
         Span::raw(" Delete  "),
-        Span::styled("[q]", Style::default().fg(Color::Green)),
-        Span::raw(" Quit  "),
+        // Span::styled("[q]", Style::default().fg(Color::Green)),
+        // Span::raw(" Quit  "),
         Span::styled("[m]", Style::default().fg(Color::Green)),
         Span::raw(" Mode  "),
-        Span::styled("[0-9]", Style::default().fg(Color::Green)),
+        Span::styled("[1-n]", Style::default().fg(Color::Green)),
         Span::raw(" Goto"),
     ]));
     frame.render_widget(help, chunks[2]);
@@ -230,8 +234,11 @@ fn draw_add_song(frame: &mut Frame, app: &App) {
     let vertical = Layout::vertical([Constraint::Percentage(30); 3]);
     let input_area = vertical.split(area)[1];
 
-    let horizontal =
-        Layout::horizontal([Constraint::Percentage(20), Constraint::Percentage(60), Constraint::Percentage(20)]);
+    let horizontal = Layout::horizontal([
+        Constraint::Percentage(20),
+        Constraint::Percentage(60),
+        Constraint::Percentage(20),
+    ]);
     let input_area = horizontal.split(input_area)[1];
 
     let chunks = Layout::vertical([
@@ -248,7 +255,11 @@ fn draw_add_song(frame: &mut Frame, app: &App) {
     };
     let url_input = Paragraph::new(app.input_url.as_str())
         .style(url_style)
-        .block(Block::default().borders(Borders::ALL).title(" Bilibili URL "));
+        .block(
+            Block::default()
+                .borders(Borders::ALL)
+                .title(" Full URL (the url page with music) "),
+        );
     frame.render_widget(url_input, chunks[0]);
 
     let alias_style = if app.input_focus == InputField::Alias {
@@ -293,23 +304,18 @@ fn draw_edit_alias(frame: &mut Frame, app: &App) {
     let vertical = Layout::vertical([Constraint::Percentage(35); 3]);
     let input_area = vertical.split(area)[1];
 
-    let horizontal =
-        Layout::horizontal([Constraint::Percentage(20), Constraint::Percentage(60), Constraint::Percentage(20)]);
+    let horizontal = Layout::horizontal([
+        Constraint::Percentage(20),
+        Constraint::Percentage(60),
+        Constraint::Percentage(20),
+    ]);
     let input_area = horizontal.split(input_area)[1];
 
-    let chunks = Layout::vertical([
-        Constraint::Length(3),
-        Constraint::Length(3),
-    ])
-    .split(input_area);
+    let chunks = Layout::vertical([Constraint::Length(3), Constraint::Length(3)]).split(input_area);
 
     let alias_input = Paragraph::new(app.input_alias.as_str())
         .style(Style::default().fg(Color::Yellow))
-        .block(
-            Block::default()
-                .borders(Borders::ALL)
-                .title(" Edit alias "),
-        );
+        .block(Block::default().borders(Borders::ALL).title(" Edit alias "));
     frame.render_widget(alias_input, chunks[0]);
 
     let r = chunks[0];

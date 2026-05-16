@@ -4,7 +4,6 @@ use std::process::{Command, Stdio};
 use std::sync::{Arc, Condvar, Mutex};
 use std::thread;
 
-
 pub struct AudioState {
     pub data: Vec<u8>,
     pub finished: bool,

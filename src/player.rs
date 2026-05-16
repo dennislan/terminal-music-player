@@ -1,7 +1,7 @@
-use crate::stream;
 use crate::playlist::Song;
-use rodio::stream::DeviceSinkBuilder;
+use crate::stream;
 use rodio::Decoder;
+use rodio::stream::DeviceSinkBuilder;
 use std::io::{Read, Seek};
 use std::sync::mpsc;
 use std::sync::mpsc::{Receiver, Sender};
@@ -122,13 +122,15 @@ fn player_main(
                 PlayerCommand::Play(song) => {
                     let alias = song.alias.clone();
 
-                    event_tx
-                        .send(PlayerEvent::Buffering(alias.clone()))
-                        .ok();
+                    event_tx.send(PlayerEvent::Buffering(alias.clone())).ok();
 
                     match fetcher.fetch(&song.url) {
                         Ok(stream) => {
-                            let FetchedStream { reader, duration_secs, download_error: dl_err } = stream;
+                            let FetchedStream {
+                                reader,
+                                duration_secs,
+                                download_error: dl_err,
+                            } = stream;
 
                             match Decoder::new(reader) {
                                 Ok(source) => {
@@ -149,45 +151,36 @@ fn player_main(
                                             if let Some(err) = err_cell.lock().unwrap().take() {
                                                 p.stop();
                                                 is_playing = false;
-                                                event_tx
-                                                    .send(PlayerEvent::Error(err))
-                                                    .ok();
+                                                event_tx.send(PlayerEvent::Error(err)).ok();
                                             } else {
                                                 download_error = dl_err;
                                                 event_tx
-                                                .send(PlayerEvent::Started(
-                                                    alias,
-                                                    duration_secs,
-                                                ))
-                                                .ok();
+                                                    .send(PlayerEvent::Started(
+                                                        alias,
+                                                        duration_secs,
+                                                    ))
+                                                    .ok();
                                             }
                                         } else {
                                             download_error = None;
                                             event_tx
-                                                .send(PlayerEvent::Started(
-                                                    alias,
-                                                    duration_secs,
-                                                ))
+                                                .send(PlayerEvent::Started(alias, duration_secs))
                                                 .ok();
                                         }
                                     }
                                 }
                                 Err(e) => {
-                                    let err_msg = dl_err.as_ref()
+                                    let err_msg = dl_err
+                                        .as_ref()
                                         .and_then(|d| d.lock().unwrap().take())
                                         .unwrap_or_else(|| format!("Audio decode error: {}", e));
-                                    event_tx
-                                        .send(PlayerEvent::Error(err_msg))
-                                        .ok();
+                                    event_tx.send(PlayerEvent::Error(err_msg)).ok();
                                 }
                             }
                         }
                         Err(e) => {
                             event_tx
-                                .send(PlayerEvent::Error(format!(
-                                    "Stream error: {}",
-                                    e
-                                )))
+                                .send(PlayerEvent::Error(format!("Stream error: {}", e)))
                                 .ok();
                         }
                     }

@@ -1,6 +1,6 @@
-use terminal_music_player::stream::{StreamHandle, StreamWriter, AudioState};
 use std::io::{Read, Seek, SeekFrom};
 use std::sync::{Arc, Condvar, Mutex};
+use terminal_music_player::stream::{AudioState, StreamHandle, StreamWriter};
 
 #[test]
 fn test_stream_handle_read() {

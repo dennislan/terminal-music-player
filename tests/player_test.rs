@@ -1,7 +1,9 @@
-use terminal_music_player::player::{AudioFetcher, FetchedStream, Player, PlayerCommand, PlayerEvent};
 use std::io::Cursor;
 use std::thread;
 use std::time::Duration;
+use terminal_music_player::player::{
+    AudioFetcher, FetchedStream, Player, PlayerCommand, PlayerEvent,
+};
 
 struct MockFetcher {
     data: Vec<u8>,
