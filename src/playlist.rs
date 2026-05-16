@@ -45,37 +45,6 @@ pub fn next_song_index(play_mode: PlayMode, current_index: usize, total_songs: u
     }
 }
 
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn test_sequential_next() {
-        assert_eq!(next_song_index(PlayMode::Sequential, 0, 5), 1);
-        assert_eq!(next_song_index(PlayMode::Sequential, 4, 5), 0);
-    }
-
-    #[test]
-    fn test_repeat_one() {
-        assert_eq!(next_song_index(PlayMode::RepeatOne, 2, 10), 2);
-        assert_eq!(next_song_index(PlayMode::RepeatOne, 0, 1), 0);
-    }
-
-    #[test]
-    fn test_shuffle_never_same_when_multi() {
-        for _ in 0..20 {
-            let n = next_song_index(PlayMode::Shuffle, 3, 5);
-            assert_ne!(n, 3, "shuffle should not repeat current when total > 1");
-            assert!(n < 5);
-        }
-    }
-
-    #[test]
-    fn test_shuffle_single_song() {
-        assert_eq!(next_song_index(PlayMode::Shuffle, 0, 1), 0);
-    }
-}
-
 impl Playlist {
     pub fn load() -> Result<Self> {
         let path = Self::path();

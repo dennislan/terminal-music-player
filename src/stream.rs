@@ -5,15 +5,22 @@ use std::sync::{Arc, Condvar, Mutex};
 use std::thread;
 
 
-struct AudioState {
-    data: Vec<u8>,
-    finished: bool,
+pub struct AudioState {
+    pub data: Vec<u8>,
+    pub finished: bool,
 }
 
 pub struct StreamHandle {
     state: Arc<Mutex<AudioState>>,
     cvar: Arc<Condvar>,
-    pos: usize,
+    pub pos: usize,
+}
+
+impl StreamHandle {
+    /// Create a new StreamHandle.
+    pub fn new(state: Arc<Mutex<AudioState>>, cvar: Arc<Condvar>, pos: usize) -> Self {
+        Self { state, cvar, pos }
+    }
 }
 
 impl Read for StreamHandle {
@@ -66,6 +73,13 @@ unsafe impl Sync for StreamHandle {}
 pub struct StreamWriter {
     state: Arc<Mutex<AudioState>>,
     cvar: Arc<Condvar>,
+}
+
+impl StreamWriter {
+    /// Create a new StreamWriter.
+    pub fn new(state: Arc<Mutex<AudioState>>, cvar: Arc<Condvar>) -> Self {
+        Self { state, cvar }
+    }
 }
 
 impl StreamWriter {

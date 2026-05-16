@@ -1,11 +1,6 @@
-mod app;
-mod stream;
-mod playlist;
-mod player;
-mod ui;
-
 use anyhow::Result;
-use app::{App, InputField, Screen};
+use terminal_music_player::app::{App, InputField, Screen};
+use terminal_music_player::ui;
 use crossterm::event::{self, Event, KeyCode, KeyEventKind, KeyModifiers};
 use crossterm::terminal::{
     disable_raw_mode, enable_raw_mode, EnterAlternateScreen, LeaveAlternateScreen,
