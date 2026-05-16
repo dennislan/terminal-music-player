@@ -218,6 +218,43 @@ MIT
 
 ---
 
+## 📸 Screen Snapshot
+
+<div align="center">
+
+<div style="display: flex; flex-wrap: wrap; justify-content: center; gap: 16px; margin: 0 auto;">
+
+  <div align="center" style="max-width: 380px;">
+    <img src="assets/P0.png" alt="Playlist View" style="width: 100%; border-radius: 10px; box-shadow: 0 3px 12px rgba(0,0,0,0.12);"/>
+    <p style="margin-top: 8px; font-size: 13px; color: #666;"><strong>Playlist</strong> — Browse and play songs from your playlist</p>
+  </div>
+
+  <div align="center" style="max-width: 380px;">
+    <img src="assets/P1-Add.png" alt="Add Song View" style="width: 100%; border-radius: 10px; box-shadow: 0 3px 12px rgba(0,0,0,0.12);"/>
+    <p style="margin-top: 8px; font-size: 13px; color: #666;"><strong>Add Song</strong> — Paste a URL and set an alias to add a new song</p>
+  </div>
+
+  <div align="center" style="max-width: 380px;">
+    <img src="assets/P2-Edit.png" alt="Edit Alias View" style="width: 100%; border-radius: 10px; box-shadow: 0 3px 12px rgba(0,0,0,0.12);"/>
+    <p style="margin-top: 8px; font-size: 13px; color: #666;"><strong>Edit Alias</strong> — Rename any song in your playlist</p>
+  </div>
+
+  <div align="center" style="max-width: 380px;">
+    <img src="assets/P3-Split-ClaudeCode.png" alt="Split View - Claude Code" style="width: 100%; border-radius: 10px; box-shadow: 0 3px 12px rgba(0,0,0,0.12);"/>
+    <p style="margin-top: 8px; font-size: 13px; color: #666;"><strong>Split View (Claude Code)</strong> — AI-assisted development session</p>
+  </div>
+
+  <div align="center" style="max-width: 380px;">
+    <img src="assets/P4-Splie-HermesAgent.png" alt="Split View - Hermes Agent" style="width: 100%; border-radius: 10px; box-shadow: 0 3px 12px rgba(0,0,0,0.12);"/>
+    <p style="margin-top: 8px; font-size: 13px; color: #666;"><strong>Split View (Hermes Agent)</strong> — Multi-agent collaborative coding</p>
+  </div>
+
+</div>
+
+</div>
+
+---
+
 ## ☕ Buy Me a Coffee
 
 If you find this project helpful, consider buying me a coffee! Your support keeps the late-night coding fueled. ☕
@@ -262,7 +299,7 @@ If you find this project helpful, consider buying me a coffee! Your support keep
       </div>
     </div>
     <p style="font-size: 13px; color: #555; line-height: 1.5; margin: 0;">
-      Great terminal music player! Love the clean UI and yt-dlp integration.
+      Great terminal music player! Love the clean UI. It's smallest and powerful.
     </p>
   </div>
 
@@ -290,7 +327,7 @@ If you find this project helpful, consider buying me a coffee! Your support keep
       </div>
     </div>
     <p style="font-size: 13px; color: #555; line-height: 1.5; margin: 0;">
-      The pending play feature is a game-changer for quick navigation!
+      Amazing! 很久之前我就想在 Terminal 上用音乐播放器，没想到现在竟然有人做出来了。
     </p>
   </div>
 
