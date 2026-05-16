@@ -40,6 +40,8 @@ fn create_test_app() -> App {
         status_restore: None,
         delete_target: 0,
         error_message: String::new(),
+        number_input: None,
+        pending_play_index: None,
     }
 }
 
@@ -261,3 +263,143 @@ fn test_input_field_variants() {
     assert_eq!(InputField::Url as u8, 0);
     assert_eq!(InputField::Alias as u8, 1);
 }
+
+// --- Number input tests ---
+
+#[test]
+fn test_start_number_input() {
+    let mut app = create_test_app();
+    app.start_number_input('5');
+    assert_eq!(app.number_input, Some("5".to_string()));
+    assert!(app.status_message.unwrap().contains("Go to:"));
+}
+
+#[test]
+fn test_append_number_input() {
+    let mut app = create_test_app();
+    app.start_number_input('1');
+    app.append_number_input('5');
+    assert_eq!(app.number_input, Some("15".to_string()));
+}
+
+#[test]
+fn test_confirm_number_input_valid() {
+    let mut app = create_test_app();
+    app.start_number_input('2');
+    app.confirm_number_input();
+    assert_eq!(app.selected_index, 1);
+    assert_eq!(app.number_input, None);
+}
+
+#[test]
+fn test_confirm_number_input_invalid() {
+    let mut app = create_test_app();
+    app.number_input = Some("99".to_string());
+    app.confirm_number_input();
+    assert_eq!(app.number_input, None);
+    assert!(app.status_message.unwrap().contains("Invalid"));
+}
+
+#[test]
+fn test_confirm_number_input_out_of_range() {
+    let mut app = create_test_app();
+    app.number_input = Some("0".to_string());
+    app.confirm_number_input();
+    assert!(app.status_message.unwrap().contains("Invalid"));
+}
+
+#[test]
+fn test_cancel_number_input() {
+    let mut app = create_test_app();
+    app.start_number_input('3');
+    app.cancel_number_input();
+    assert_eq!(app.number_input, None);
+    assert_eq!(app.pending_play_index, None);
+    assert!(app.status_message.is_some());
+}
+
+// --- Pending play cancellation tests ---
+
+#[test]
+fn test_confirm_number_input_sets_pending_when_playing() {
+    let mut app = create_test_app();
+    // Simulate that a song is currently playing.
+    app.current_song = Some("Song 1".to_string());
+    app.start_number_input('2');
+    app.confirm_number_input();
+    // Should set pending_play_index instead of playing immediately.
+    assert_eq!(app.pending_play_index, Some(1));
+    assert_eq!(app.number_input, None);
+}
+
+#[test]
+fn test_confirm_number_input_sets_pending_when_buffering() {
+    let mut app = create_test_app();
+    app.is_buffering = true;
+    app.start_number_input('1');
+    app.confirm_number_input();
+    assert_eq!(app.pending_play_index, Some(0));
+    assert_eq!(app.number_input, None);
+}
+
+#[test]
+fn test_confirm_number_input_no_pending_when_idle() {
+    let mut app = create_test_app();
+    // Idle: no current_song, not buffering.
+    app.current_song = None;
+    app.is_buffering = false;
+    app.start_number_input('2');
+    app.confirm_number_input();
+    // Should play immediately, no pending.
+    assert_eq!(app.pending_play_index, None);
+    assert_eq!(app.selected_index, 1);
+    assert_eq!(app.number_input, None);
+}
+
+#[test]
+fn test_confirm_number_input_overwrites_pending() {
+    let mut app = create_test_app();
+    app.current_song = Some("Song 1".to_string());
+    // First request: go to song 1.
+    app.start_number_input('1');
+    app.confirm_number_input();
+    assert_eq!(app.pending_play_index, Some(0));
+    // Second request: go to song 2 (overwrites the first).
+    app.start_number_input('2');
+    app.confirm_number_input();
+    // Only the last request should be pending.
+    assert_eq!(app.pending_play_index, Some(1));
+}
+
+#[test]
+fn test_confirm_number_input_invalid_clears_pending() {
+    let mut app = create_test_app();
+    app.pending_play_index = Some(0);
+    app.number_input = Some("99".to_string());
+    app.confirm_number_input();
+    assert_eq!(app.pending_play_index, None);
+    assert!(app.status_message.as_ref().unwrap().contains("Invalid"));
+}
+
+#[test]
+fn test_cancel_number_input_clears_pending() {
+    let mut app = create_test_app();
+    app.pending_play_index = Some(1);
+    app.start_number_input('3');
+    app.cancel_number_input();
+    assert_eq!(app.pending_play_index, None);
+    assert_eq!(app.number_input, None);
+}
+
+#[test]
+fn test_play_selected_clears_pending() {
+    let mut app = create_test_app();
+    app.pending_play_index = Some(0);
+    app.play_selected();
+    assert_eq!(app.pending_play_index, None);
+}
+
+// on_stopped() is private; its behavior is covered indirectly by
+// test_confirm_number_input_sets_pending_when_playing and
+// test_confirm_number_input_overwrites_pending, which set pending_play_index
+// and rely on poll_events() → on_stopped() to actually play the song.

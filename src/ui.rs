@@ -108,7 +108,9 @@ fn draw_playlist(frame: &mut Frame, app: &App) {
     ])
     .split(chunks[1]);
 
-    let status_text = if app.status_restore.is_some() {
+    let status_text = if app.number_input.is_some() {
+        app.status_message.clone().unwrap_or_default()
+    } else if app.status_restore.is_some() {
         app.status_message.clone().unwrap_or_default()
     } else if app.is_buffering {
         if let Some(alias) = &app.current_song {
@@ -215,7 +217,9 @@ fn draw_playlist(frame: &mut Frame, app: &App) {
         Span::styled("[q]", Style::default().fg(Color::Green)),
         Span::raw(" Quit  "),
         Span::styled("[m]", Style::default().fg(Color::Green)),
-        Span::raw(" Mode"),
+        Span::raw(" Mode  "),
+        Span::styled("[0-9]", Style::default().fg(Color::Green)),
+        Span::raw(" Goto"),
     ]));
     frame.render_widget(help, chunks[2]);
 }

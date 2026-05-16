@@ -37,6 +37,12 @@ pub struct App {
     pub status_restore: Option<(String, Instant)>,
     pub delete_target: usize,
     pub error_message: String,
+    /// Number input buffer for "go to song by number" feature.
+    /// When Some, the user is typing a song number.
+    pub number_input: Option<String>,
+    /// Pending play index when the user quickly requests multiple songs.
+    /// Only the last request is kept; previous ones are cancelled.
+    pub pending_play_index: Option<usize>,
 }
 
 impl App {
@@ -76,6 +82,8 @@ impl App {
             status_restore: None,
             delete_target: 0,
             error_message: String::new(),
+            number_input: None,
+            pending_play_index: None,
         })
     }
 
@@ -97,8 +105,16 @@ impl App {
                 PlayerEvent::Paused => self.on_paused(),
                 PlayerEvent::Resumed => self.on_resumed(),
                 PlayerEvent::Finished => self.on_finished(),
+                PlayerEvent::Stopped => self.on_stopped(),
                 PlayerEvent::Error(msg) => self.on_player_error(msg),
             }
+        }
+    }
+
+    fn on_stopped(&mut self) {
+        if let Some(idx) = self.pending_play_index.take() {
+            self.selected_index = idx;
+            self.play_selected();
         }
     }
 
@@ -218,6 +234,7 @@ impl App {
     }
 
     pub fn play_selected(&mut self) {
+        self.pending_play_index = None;
         self.save_current_position();
         self.save_playlist();
         if let Some(song) = self.playlist.songs.get(self.selected_index) {
@@ -391,5 +408,68 @@ impl App {
         if self.selected_index + 1 < self.playlist.songs.len() {
             self.selected_index += 1;
         }
+    }
+
+    /// Start number input mode with the first digit.
+    /// Song numbers are 1-based (1 = first song).
+    pub fn start_number_input(&mut self, digit: char) {
+        self.number_input = Some(digit.to_string());
+        self.status_message = Some(format!("Go to: {}", self.number_input.as_ref().unwrap()));
+    }
+
+    /// Append a digit to the current number input.
+    pub fn append_number_input(&mut self, digit: char) {
+        if let Some(ref mut buf) = self.number_input {
+            buf.push(digit);
+            self.status_message = Some(format!("Go to: {}", buf));
+        }
+    }
+
+    /// Confirm number input: parse the number and play the corresponding song.
+    /// Song numbers are 1-based (1 = first song).
+    /// If a song is currently playing/buffering, stop it and wait for Stopped
+    /// before playing the new song. Rapid inputs only keep the last request.
+    pub fn confirm_number_input(&mut self) {
+        let buf = self.number_input.take();
+        if let Some(ref num_str) = buf {
+            if let Ok(num) = num_str.parse::<usize>() {
+                if num >= 1 && num <= self.playlist.songs.len() {
+                    let idx = num - 1;
+                    self.pending_play_index = Some(idx);
+                    // Stop current playback so we can play the pending song.
+                    // The Stopped event will trigger the actual play.
+                    if self.current_song.is_some() || self.is_buffering {
+                        self.player.send(PlayerCommand::Stop);
+                    } else {
+                        // Player is idle, play immediately.
+                        self.selected_index = idx;
+                        self.pending_play_index = None;
+                        self.play_selected();
+                    }
+                    return;
+                }
+            }
+        }
+        self.pending_play_index = None;
+        self.status_message = Some("Invalid song number".to_string());
+    }
+
+    /// Cancel number input mode and restore status.
+    pub fn cancel_number_input(&mut self) {
+        self.number_input = None;
+        self.pending_play_index = None;
+        self.status_message = if self.playlist.songs.is_empty() {
+            Some("Press [a] to add a URL to play".to_string())
+        } else if let Some(ref alias) = self.current_song {
+            if self.is_paused {
+                Some(format!("Paused: {}", alias))
+            } else if self.is_buffering {
+                Some(format!("Downloading: {} ...", alias))
+            } else {
+                Some(format!("Now playing: {}", alias))
+            }
+        } else {
+            Some("Press [Enter] to play".to_string())
+        };
     }
 }

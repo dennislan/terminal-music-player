@@ -71,6 +71,12 @@ fn handle_playlist_key(app: &mut App, key: event::KeyEvent) {
             app.save_playlist();
             app.should_quit = true;
         }
+        KeyCode::Char(c) if c.is_ascii_digit() && app.number_input.is_none() => {
+            app.start_number_input(c);
+        }
+        KeyCode::Char(c) if c.is_ascii_digit() && app.number_input.is_some() => {
+            app.append_number_input(c);
+        }
         KeyCode::Char('a') => {
             app.screen = Screen::AddSong;
             app.input_url.clear();
@@ -89,7 +95,16 @@ fn handle_playlist_key(app: &mut App, key: event::KeyEvent) {
             app.edit_selected();
         }
         KeyCode::Enter => {
-            app.play_selected();
+            if app.number_input.is_some() {
+                app.confirm_number_input();
+            } else {
+                app.play_selected();
+            }
+        }
+        KeyCode::Esc => {
+            if app.number_input.is_some() {
+                app.cancel_number_input();
+            }
         }
         KeyCode::Char(' ') => {
             app.toggle_pause();

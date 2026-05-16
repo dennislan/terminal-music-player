@@ -29,6 +29,7 @@ pub enum PlayerEvent {
     Paused,
     Resumed,
     Finished,
+    Stopped,
     Error(String),
 }
 
@@ -197,6 +198,7 @@ fn player_main(
                     }
                     is_playing = false;
                     download_error = None;
+                    let _ = event_tx.send(PlayerEvent::Stopped);
                 }
                 PlayerCommand::PauseResume => {
                     if let Some(ref p) = player {
