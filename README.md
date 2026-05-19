@@ -43,8 +43,6 @@ sudo apt install yt-dlp
 scoop install yt-dlp
 ```
 
-> **Note**: `ffmpeg` is **not** required. yt-dlp downloads AAC/m4a natively via `-f bestaudio` and pipes it to stdout without remuxing.
-
 ---
 
 ## Installation
@@ -135,7 +133,7 @@ The **player** runs in a dedicated background thread. The UI communicates with i
 ┌──────────┐  Commands (mpsc)   ┌────────────┐
 │   TUI    │ ────────────────▶  │  Player    │
 │  Event   │ ◀────────────────  │ (thread)   │
-│  Loop    │   Events (mpsc)     │            │
+│  Loop    │   Events (mpsc)    │            │
 └──────────┘                    └─────┬──────┘
                                       │
                                ┌──────▼──────┐

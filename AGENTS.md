@@ -13,7 +13,6 @@ Terminal-based music player powered by yt-dlp. Binary crate, no CI. Has 4 unit t
 ## External dependency
 
 - **`yt-dlp`** must be installed and on `$PATH`. Used to download audio from supported sites. Install via `brew install yt-dlp`.
-- `ffmpeg` is **not** required for this project. yt-dlp downloads AAC/m4a natively via `-f bestaudio` and pipes it to stdout without any remuxing.
 
 ## Commands
 

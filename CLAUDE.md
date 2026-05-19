@@ -15,7 +15,7 @@ Binary crate only — no `lib.rs`, no workspace, no `build.rs`. Rust edition 202
 
 ## External dependency
 
-`yt-dlp` must be on `$PATH` at runtime. It downloads audio from supported URLs via `-f bestaudio -o -` piped to stdout. No ffmpeg required — yt-dlp handles AAC/m4a natively.
+`yt-dlp` must be on `$PATH` at runtime. It downloads audio from supported URLs via `-f bestaudio -o -` piped to stdout.
 
 ## Module structure
 
