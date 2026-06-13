@@ -47,7 +47,7 @@ pub struct FetchedStream {
     pub download_error: Option<Arc<Mutex<Option<String>>>>,
 }
 
-/// Default fetcher that uses yt-dlp via Bilibili.
+/// Default fetcher that uses yt-dlp (or bili_audio.py for Bilibili URLs).
 pub struct YtDlpFetcher;
 
 impl AudioFetcher for YtDlpFetcher {

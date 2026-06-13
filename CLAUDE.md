@@ -13,9 +13,12 @@ cargo test           # run all tests
 
 Binary crate only — no `lib.rs`, no workspace, no `build.rs`. Rust edition 2024 (requires ≥ 1.85).
 
-## External dependency
+## External dependencies
 
-`yt-dlp` must be on `$PATH` at runtime. It downloads audio from supported URLs via `-f bestaudio -o -` piped to stdout.
+- `yt-dlp` — audio download from most supported sites. Install via `brew install yt-dlp`.
+- `python3` — required for Bilibili playback (`assets/bili_audio.py` uses stdlib only). Pre-installed on macOS.
+
+Both must be on `$PATH` at runtime.
 
 ## Module structure
 
@@ -25,7 +28,7 @@ Binary crate only — no `lib.rs`, no workspace, no `build.rs`. Rust edition 202
 | `app.rs` | `App` state struct, `Screen` enum, all playlist/playback operations, event processing |
 | `ui.rs` | ratatui rendering — Playlist list, AddSong/EditAlias forms, ConfirmDelete/Error dialogs, progress gauge, status bar |
 | `player.rs` | Background thread, mpsc channels, rodio playback via `Player` struct. `AudioFetcher` trait for swappable audio backends |
-| `stream.rs` | `create_audio_stream()` — spawns yt-dlp download thread, produces `StreamHandle` (Arc+Mutex+Condvar backed `Read+Seek`) |
+| `stream.rs` | `create_audio_stream()` — dispatches to yt-dlp or `assets/bili_audio.py` based on URL. Produces `StreamHandle` (Arc+Mutex+Condvar backed `Read+Seek`) |
 | `playlist.rs` | `Song`/`Playlist` structs, JSON persistence, `next_song_index()` utility |
 
 ## Architecture
@@ -41,7 +44,7 @@ The player runs in a dedicated background thread spawned from `Player::new()`. C
 
 ### Streaming buffer
 
-yt-dlp stdout → `download_to_buffer()` thread reads 64KB chunks into `Arc<Mutex<Vec<u8>>>`. Each chunk signals `Condvar`. rodio's `Decoder` (which needs `Read + Seek`) wraps the buffer via `StreamHandle`. Seek returns `Unsupported`. No temp files.
+Non-Bilibili URLs: yt-dlp stdout → `download_ytdlp_to_buffer()` thread reads 64KB chunks into `Arc<Mutex<Vec<u8>>>`. Bilibili URLs: `download_bili_to_buffer()` runs `assets/bili_audio.py` which calls the Bilibili API directly with WBI signing and pipes the audio stream to stdout (same buffer architecture). Each chunk signals `Condvar`. rodio's `Decoder` (which needs `Read + Seek`) wraps the buffer via `StreamHandle`. Seek returns `Unsupported`. No temp files.
 
 ### Event timing
 

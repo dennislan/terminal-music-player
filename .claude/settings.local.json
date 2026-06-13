@@ -23,7 +23,11 @@
       "Bash(xxd)",
       "Bash(echo \"exit: $?\")",
       "Read(//tmp/**)",
-      "Bash(ffprobe -v quiet -select_streams v:0 -show_entries stream=codec_name -of default=noprint_wrappers=1 /tmp/test_vqq2.mp4)"
+      "Bash(ffprobe -v quiet -select_streams v:0 -show_entries stream=codec_name -of default=noprint_wrappers=1 /tmp/test_vqq2.mp4)",
+      "Bash(rtk pip *)",
+      "Bash(rtk brew *)",
+      "Bash(python3 *)",
+      "Bash(echo \"---exit: $?\")"
     ]
   }
 }
