@@ -27,7 +27,12 @@
       "Bash(rtk pip *)",
       "Bash(rtk brew *)",
       "Bash(python3 *)",
-      "Bash(echo \"---exit: $?\")"
+      "Bash(echo \"---exit: $?\")",
+      "Bash(rtk grep *)",
+      "Bash(cargo doc *)",
+      "Bash(rm /Users/dennis/AIProjects/music-player/assets/bili_audio.py)",
+      "Bash(rm -rf /tmp/music-player)",
+      "Bash(rtk cargo *)"
     ]
   }
 }

@@ -16,9 +16,8 @@ Binary crate only — no `lib.rs`, no workspace, no `build.rs`. Rust edition 202
 ## External dependencies
 
 - `yt-dlp` — audio download from most supported sites. Install via `brew install yt-dlp`.
-- `python3` — required for Bilibili playback (`assets/bili_audio.py` uses stdlib only). Pre-installed on macOS.
 
-Both must be on `$PATH` at runtime.
+Must be on `$PATH` at runtime. Bilibili playback uses a pure Rust implementation (no external tools needed).
 
 ## Module structure
 
@@ -28,7 +27,8 @@ Both must be on `$PATH` at runtime.
 | `app.rs` | `App` state struct, `Screen` enum, all playlist/playback operations, event processing |
 | `ui.rs` | ratatui rendering — Playlist list, AddSong/EditAlias forms, ConfirmDelete/Error dialogs, progress gauge, status bar |
 | `player.rs` | Background thread, mpsc channels, rodio playback via `Player` struct. `AudioFetcher` trait for swappable audio backends |
-| `stream.rs` | `create_audio_stream()` — dispatches to yt-dlp or `assets/bili_audio.py` based on URL. Produces `StreamHandle` (Arc+Mutex+Condvar backed `Read+Seek`) |
+| `stream.rs` | `create_audio_stream()` — dispatches to yt-dlp or `bili::download_audio()` based on URL. Produces `StreamHandle` (Arc+Mutex+Condvar backed `Read+Seek`) |
+| `bili.rs` | Pure Rust Bilibili API client — WBI signing, video info queries, audio DASH stream download via `ureq` + `md-5` |
 | `playlist.rs` | `Song`/`Playlist` structs, JSON persistence, `next_song_index()` utility |
 
 ## Architecture

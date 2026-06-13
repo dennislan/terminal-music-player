@@ -2,6 +2,7 @@
 // This allows integration tests in tests/ to import internal modules.
 
 pub mod app;
+pub mod bili;
 pub mod player;
 pub mod playlist;
 pub mod stream;
