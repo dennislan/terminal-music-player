@@ -264,11 +264,13 @@ impl App {
 
         if url.is_empty() || alias.is_empty() {
             self.status_message = Some("Both URL and alias are required".to_string());
+            self.screen = Screen::Playlist;
             return;
         }
 
         if self.playlist.songs.iter().any(|s| s.alias == alias) {
             self.status_message = Some("Alias already exists".to_string());
+            self.screen = Screen::Playlist;
             return;
         }
 
