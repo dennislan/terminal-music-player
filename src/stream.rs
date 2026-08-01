@@ -1,4 +1,3 @@
-use crate::bili;
 use anyhow::{Context, Result};
 use std::io::{Read, Seek, SeekFrom};
 use std::process::{Command, Stdio};
@@ -48,10 +47,16 @@ impl Seek for StreamHandle {
             SeekFrom::Start(offset) => offset as i64,
             SeekFrom::Current(delta) => self.pos as i64 + delta,
             SeekFrom::End(offset) => {
-                while !state.finished {
-                    state = self.cvar.wait(state).unwrap();
+                // For negative or zero offset from end, return current length
+                // without waiting for completion, allowing decoder to start immediately.
+                if offset <= 0 {
+                    state.data.len() as i64 + offset
+                } else {
+                    while !state.finished {
+                        state = self.cvar.wait(state).unwrap();
+                    }
+                    state.data.len() as i64 + offset
                 }
-                state.data.len() as i64 + offset
             }
         };
 
@@ -98,54 +103,52 @@ impl StreamWriter {
 
 pub struct AudioStream {
     pub handle: StreamHandle,
+    /// Duration known at fetch time (may be 0 while metadata is still loading).
     pub duration_secs: f64,
-    pub download_error: Arc<Mutex<Option<String>>>,
+    /// Background metadata updates; written once the duration lookup finishes.
+    pub duration_cell: Arc<Mutex<f64>>,
+    pub download_error: Arc<Mutex<Option<String>>>
 }
 
 // ---------------------------------------------------------------------------
-// Bilibili helper
+// Duration fetching (uses yt-dlp for all URL types)
 // ---------------------------------------------------------------------------
-
-/// Returns true when *url* is a Bilibili URL we should handle with the Rust
-/// helper instead of yt-dlp.
-fn is_bilibili_url(url: &str) -> bool {
-    url.contains("bilibili.com") || url.contains("b23.tv")
-}
 
 pub fn get_duration(url: &str) -> Result<f64> {
-    if is_bilibili_url(url) {
-        return bili::fetch_duration(url);
-    }
-
     let output = Command::new("yt-dlp")
         .args([
-            "--print",
-            "duration",
-            "--retries",
-            "50",
-            "--extractor-retries",
-            "50",
-            "--retry-sleep",
-            "3",
+            "--print", "duration",
+            "--skip-download",   // Don't actually download the file
+            "--retries", "10",   // Moderate retry for transient network issues
+            "--referer", "https://www.bilibili.com/",  // Required for newer BiliBili videos
             url,
         ])
         .output()
         .context("Failed to run yt-dlp")?;
 
     if !output.status.success() {
-        anyhow::bail!("yt-dlp failed to get duration");
+        anyhow::bail!(
+            "yt-dlp failed to get duration: {}",
+            String::from_utf8_lossy(&output.stderr)
+        );
     }
 
     let stdout = String::from_utf8_lossy(&output.stdout);
-    let s = stdout.trim();
-    if s == "NA" || s.is_empty() {
-        return Ok(0.0);
-    }
-    let duration: f64 = s
+    // Get the last non-empty line (yt-dlp may print duration on each retry)
+    let duration_line = stdout.lines()
+        .map(str::trim)
+        .filter(|s| !s.is_empty() && *s != "NA")
+        .last()
+        .ok_or_else(|| anyhow::Error::msg("No valid duration output from yt-dlp"))?;
+    let duration: f64 = duration_line
         .parse()
         .context("Failed to parse duration from yt-dlp output")?;
     Ok(duration)
 }
+
+// ---------------------------------------------------------------------------
+// Audio stream creation (uses yt-dlp for all URL types)
+// ---------------------------------------------------------------------------
 
 pub fn create_audio_stream(url: &str) -> Result<AudioStream> {
     let state = Arc::new(Mutex::new(AudioState {
@@ -171,27 +174,18 @@ pub fn create_audio_stream(url: &str) -> Result<AudioStream> {
     let fail_state = state.clone();
     let fail_cvar = cvar.clone();
 
+    let duration_cell: Arc<Mutex<f64>> = Arc::new(Mutex::new(0.0));
+    let dur_cell = duration_cell.clone();
+
     let url = url.to_string();
 
-    let duration_secs = get_duration(&url).unwrap_or(0.0);
-
+    // Start the download immediately so playback can begin as soon as enough
+    // audio bytes have arrived; metadata lookups must not delay streaming.
     let url_clone = url.clone();
-    let is_bili = is_bilibili_url(&url_clone);
     let _join_handle = thread::Builder::new()
         .name("audio-download".into())
         .spawn(move || {
-            let result = if is_bili {
-                match bili::download_audio(&url_clone) {
-                    Ok(audio) => {
-                        writer.write(&audio.data);
-                        writer.finish();
-                        Ok(())
-                    }
-                    Err(e) => Err(e),
-                }
-            } else {
-                download_ytdlp_to_buffer(&url_clone, writer)
-            };
+            let result = download_ytdlp_to_buffer(&url_clone, writer);
             if let Err(e) = result {
                 *dl_err.lock().unwrap() = Some(format!("Audio download error: {}", e));
                 let mut s = fail_state.lock().unwrap();
@@ -201,36 +195,63 @@ pub fn create_audio_stream(url: &str) -> Result<AudioStream> {
         })
         .context("Failed to spawn download thread")?;
 
+    // Fetch duration in the background; the result lands in duration_cell.
+    let dur_url = url.clone();
+    let _ = thread::Builder::new()
+        .name("audio-duration".into())
+        .spawn(move || {
+            if let Ok(d) = get_duration(&dur_url) {
+                *dur_cell.lock().unwrap() = d;
+            }
+        });
+
+    let initial_duration = *duration_cell.lock().unwrap();
+
     Ok(AudioStream {
         handle,
-        duration_secs,
+        duration_secs: initial_duration,
+        duration_cell,
         download_error,
     })
 }
 
-/// yt-dlp-based download for non-Bilibili URLs.
+/// Download audio using yt-dlp and write to the buffer.
 fn download_ytdlp_to_buffer(url: &str, writer: StreamWriter) -> Result<()> {
     let mut child = Command::new("yt-dlp")
         .args([
-            "-f",
-            "bestaudio[ext=m4a]/bestaudio[ext=mp3]/bestaudio[ext=opus]/bestaudio[ext=ogg]/bestaudio[ext=webm]/bestaudio/best",
-            "-o",
-            "-",
+            "-f", "bestaudio/best",
+            "-o", "-",
             "--no-playlist",
-            "--retries",
-            "50",
-            "--extractor-retries",
-            "50",
-            "--retry-sleep",
-            "3",
+            "--no-warnings",  // Keep non-fatal yt-dlp chatter off the TUI
+            "--referer", "https://www.bilibili.com/",  // Required for newer BiliBili videos
             url,
         ])
         .stdout(Stdio::piped())
-        .stderr(Stdio::null())
+        .stderr(Stdio::piped())  // Collect stderr so yt-dlp logs never corrupt the TUI
         .spawn()
         .context("Failed to start yt-dlp")?;
 
     let mut stdout = child.stdout.take().context("No stdout from yt-dlp")?;
+    let mut stderr = child.stderr.take().context("No stderr from yt-dlp")?;
+
+    // Drain stderr on a helper thread so yt-dlp never blocks on a full pipe.
+    let stderr_text: Arc<Mutex<String>> = Arc::new(Mutex::new(String::new()));
+    let stderr_sink = stderr_text.clone();
+    let _stderr_thread = thread::Builder::new()
+        .name("yt-dlp-stderr".into())
+        .spawn(move || {
+            let mut buf = [0u8; 4096];
+            loop {
+                match stderr.read(&mut buf) {
+                    Ok(0) | Err(_) => break,
+                    Ok(n) => {
+                        let chunk = String::from_utf8_lossy(&buf[..n]);
+                        stderr_sink.lock().unwrap().push_str(&chunk);
+                    }
+                }
+            }
+        });
+
     let mut buf = vec![0u8; 65536];
 
     loop {
@@ -245,7 +266,13 @@ fn download_ytdlp_to_buffer(url: &str, writer: StreamWriter) -> Result<()> {
 
     let status = child.wait().context("Failed to wait for yt-dlp")?;
     if !status.success() {
-        anyhow::bail!("yt-dlp exited with error: {:?}", status.code());
+        let stderr_msg = stderr_text.lock().unwrap().trim().to_string();
+        let detail = if stderr_msg.is_empty() {
+            format!("{:?}", status.code())
+        } else {
+            stderr_msg
+        };
+        anyhow::bail!("yt-dlp exited with error: {}", detail);
     }
 
     writer.finish();

@@ -102,6 +102,11 @@ impl App {
                 PlayerEvent::Buffering(alias) => self.on_buffering(alias),
                 PlayerEvent::Started(alias, duration) => self.on_started(alias, duration),
                 PlayerEvent::Position(pos) => self.on_position(pos),
+                PlayerEvent::DurationUpdate(d) => {
+                    if d > 0.0 {
+                        self.total_duration = d;
+                    }
+                }
                 PlayerEvent::Paused => self.on_paused(),
                 PlayerEvent::Resumed => self.on_resumed(),
                 PlayerEvent::Finished => self.on_finished(),
@@ -208,9 +213,9 @@ impl App {
     }
 
     pub fn save_playlist(&self) {
-        if let Err(e) = self.playlist.save() {
-            eprintln!("Failed to save playlist: {}", e);
-        }
+        // Silently ignore persistence errors: the TUI must never have its
+        // screen corrupted by stderr output.
+        let _ = self.playlist.save();
     }
 
     pub fn save_current_position_quiet(&mut self) {

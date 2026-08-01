@@ -26,6 +26,8 @@ pub enum PlayerEvent {
     Buffering(String),
     Started(String, f64),
     Position(Duration),
+    /// Duration became known after playback started (metadata loaded in background).
+    DurationUpdate(f64),
     Paused,
     Resumed,
     Finished,
@@ -43,11 +45,13 @@ pub trait AudioFetcher: Send {
 pub struct FetchedStream {
     pub reader: Box<dyn ReadSeek + Send>,
     pub duration_secs: f64,
+    /// Cell updated in the background once the real duration is known.
+    pub duration_cell: Option<Arc<Mutex<f64>>>,
     /// When Some, the player thread polls this for async download errors.
     pub download_error: Option<Arc<Mutex<Option<String>>>>,
 }
 
-/// Default fetcher that uses yt-dlp (or bili_audio.py for Bilibili URLs).
+/// Default fetcher that uses yt-dlp for all URL types.
 pub struct YtDlpFetcher;
 
 impl AudioFetcher for YtDlpFetcher {
@@ -56,6 +60,7 @@ impl AudioFetcher for YtDlpFetcher {
         Ok(FetchedStream {
             reader: Box::new(stream.handle),
             duration_secs: stream.duration_secs,
+            duration_cell: Some(stream.duration_cell),
             download_error: Some(stream.download_error),
         })
     }
@@ -115,6 +120,8 @@ fn player_main(
 
     let mut is_playing = false;
     let mut download_error: Option<Arc<Mutex<Option<String>>>> = None;
+    let mut duration_cell: Option<Arc<Mutex<f64>>> = None;
+    let mut reported_duration = 0.0f64;
 
     loop {
         if let Ok(cmd) = cmd_rx.recv_timeout(Duration::from_millis(500)) {
@@ -129,8 +136,12 @@ fn player_main(
                             let FetchedStream {
                                 reader,
                                 duration_secs,
+                                duration_cell: dl_dur,
                                 download_error: dl_err,
                             } = stream;
+
+                            duration_cell = dl_dur;
+                            reported_duration = duration_secs;
 
                             match Decoder::new(reader) {
                                 Ok(source) => {
@@ -151,6 +162,8 @@ fn player_main(
                                             if let Some(err) = err_cell.lock().unwrap().take() {
                                                 p.stop();
                                                 is_playing = false;
+                                                duration_cell = None;
+                                                reported_duration = 0.0;
                                                 event_tx.send(PlayerEvent::Error(err)).ok();
                                             } else {
                                                 download_error = dl_err;
@@ -170,6 +183,8 @@ fn player_main(
                                     }
                                 }
                                 Err(e) => {
+                                    duration_cell = None;
+                                    reported_duration = 0.0;
                                     let err_msg = dl_err
                                         .as_ref()
                                         .and_then(|d| d.lock().unwrap().take())
@@ -179,6 +194,8 @@ fn player_main(
                             }
                         }
                         Err(e) => {
+                            duration_cell = None;
+                            reported_duration = 0.0;
                             event_tx
                                 .send(PlayerEvent::Error(format!("Stream error: {}", e)))
                                 .ok();
@@ -191,6 +208,8 @@ fn player_main(
                     }
                     is_playing = false;
                     download_error = None;
+                    duration_cell = None;
+                    reported_duration = 0.0;
                     let _ = event_tx.send(PlayerEvent::Stopped);
                 }
                 PlayerCommand::PauseResume => {
@@ -222,6 +241,14 @@ fn player_main(
                 }
                 is_playing = false;
                 event_tx.send(PlayerEvent::Error(msg)).ok();
+            }
+        }
+
+        if let Some(ref cell) = duration_cell {
+            let d = *cell.lock().unwrap();
+            if d > 0.0 && (d - reported_duration).abs() > 0.05 {
+                reported_duration = d;
+                event_tx.send(PlayerEvent::DurationUpdate(d)).ok();
             }
         }
 

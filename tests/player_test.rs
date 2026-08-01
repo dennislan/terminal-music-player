@@ -17,6 +17,7 @@ impl AudioFetcher for MockFetcher {
         Ok(FetchedStream {
             reader: Box::new(cursor),
             duration_secs: self.duration,
+            duration_cell: None,
             download_error: None,
         })
     }
