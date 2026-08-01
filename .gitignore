@@ -2,3 +2,5 @@
 .sisyphus/
 .claude/
 .workbuddy/
+.omo/
+*.bak
