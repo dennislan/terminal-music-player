@@ -10,7 +10,7 @@ A lightweight terminal-based music player with in-memory streaming. Play audio f
 ## Features
 
 - **In-memory streaming** — yt-dlp pipes audio directly into a shared buffer; rodio decodes and plays progressively. Playback starts before the download finishes.
-- **Universal source support** — any URL yt-dlp handles: YouTube, Bilibili, SoundCloud, NicoNico, and hundreds more. Bilibili works with a pure Rust backend (no yt-dlp required).
+- **Universal source support** — any URL yt-dlp handles: YouTube, Bilibili, SoundCloud, NicoNico, and hundreds more. Bilibili is streamed through yt-dlp like every other source.
 - **Playlist management** — add, delete, rename, and reorder songs. Persisted as JSON in your platform's standard config directory.
 - **Quick jump** — type a number (1–9) then Enter to play any song instantly. Rapid inputs are coalesced; only the last selection plays.
 - **Playback modes** — Sequential ↺, Repeat One ↺₁, Shuffle ⇄. Cycle with `m`.
@@ -25,7 +25,7 @@ A lightweight terminal-based music player with in-memory streaming. Play audio f
 | Tool | Version | Purpose |
 |---|---|---|
 | Rust | ≥ 1.85 (edition 2024) | Build & run |
-| yt-dlp | latest | Audio download (except Bilibili) |
+| yt-dlp | latest | Audio download for all supported sites |
 
 ### Install yt-dlp
 
@@ -115,7 +115,6 @@ src/
 ├── stream.rs      yt-dlp subprocess, streaming buffer (Arc<Mutex<Vec<u8>>> + Condvar)
 ├── player.rs      Background thread, mpsc channels, rodio playback
 ├── playlist.rs    Song & Playlist structs, JSON persistence
-└── bili.rs        Pure Rust Bilibili API client — WBI signing, audio DASH download
 ```
 
 ### Event flow
@@ -137,7 +136,7 @@ yt-dlp stdout ──▶ Buffer (Arc<Mutex<Vec<u8>>> + Condvar) ──▶ rodio::
 
 yt-dlp downloads audio and writes to stdout. A background thread accumulates bytes into a shared buffer. A `Condvar` signals the decoder on new data. rodio reads progressively — playback begins long before the download completes.
 
-Bilibili URLs bypass yt-dlp entirely: `bili.rs` authenticates with WBI signing, fetches the audio DASH stream, and pipes it through the same buffer pipeline.
+Playback starts immediately when the stream opens; the song duration is fetched in the background and the progress bar updates as soon as it is known.
 
 ---
 
